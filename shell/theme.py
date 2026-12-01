@@ -1,0 +1,80 @@
+"""Writes the window borders and notifications in the desktop's colours."""
+import subprocess
+from pathlib import Path
+
+from gi.repository import GLib
+
+BUTTONS = dict(
+    close=["x.....x", ".x...x.", "..x.x..", "...x...", "..x.x..", ".x...x.", "x.....x"],
+    max=["xxxxxxx", "xxxxxxx", "x.....x", "x.....x", "x.....x", "x.....x", "xxxxxxx"],
+    iconify=[".......", ".......", ".......", ".......", ".......", "xxxxxxx", "xxxxxxx"],
+)
+
+
+def xbm(rows):
+    width = len(rows[0])
+    data = [sum(1 << i for i, mark in enumerate(row) if mark == "x") for row in rows]
+    return (f"#define b_width {width}\n#define b_height {len(rows)}\n"
+            f"static char b_bits[] = {{{', '.join(hex(v) for v in data)}}};\n")
+
+
+def applications(c):
+    """Colours ordinary programs' windows, menus and buttons, and the terminal."""
+    ink, paper, accent, soft = c["ink"], c["paper"], c["accent"], c["soft"]
+    css = f"""
+window, dialog, .background {{ background-color: {paper}; color: {ink}; }}
+headerbar, menubar, toolbar, notebook > header, statusbar, .sidebar, placessidebar list {{ background: {soft}; color: {ink}; }}
+menu, popover, .context-menu {{ background: {paper}; color: {ink}; border: 2px solid {ink}; }}
+menuitem:hover, row:selected, *:selected {{ background-color: {accent}; color: {ink}; }}
+button {{ background: {paper}; color: {ink}; border: 2px solid {ink}; border-radius: 10px; box-shadow: 0 2px {ink}; text-shadow: none; }}
+button:hover {{ background: {soft}; }}
+button:active, button:checked {{ background: {accent}; box-shadow: none; }}
+headerbar button.titlebutton, toolbar button, notebook tab button {{ box-shadow: none; }}
+entry {{ border: 2px solid {ink}; border-radius: 10px; }}
+"""
+    folder = Path(GLib.get_user_config_dir()) / "gtk-3.0"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "gtk.css").write_text(css)
+    for key, value in (("color-background", c["bar"]), ("color-foreground", "#fdeef6"), ("color-cursor", accent)):
+        subprocess.run(["xfconf-query", "-c", "xfce4-terminal", "-p", "/" + key, "-n", "-t", "string", "-s", value],
+                       check=False, capture_output=True)
+    subprocess.run(["xfconf-query", "-c", "xfce4-terminal", "-p", "/font-name", "-n", "-t", "string", "-s", "Noto Sans Mono 10"],
+                   check=False, capture_output=True)
+
+
+def write(c):
+    folder = Path.home() / ".themes" / "Sticker" / "openbox-3"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, rows in BUTTONS.items():
+        (folder / f"{name}.xbm").write_text(xbm(rows))
+    ink, paper, accent, soft = c["ink"], c["paper"], c["accent"], c["soft"]
+    lines = {
+        "border.width": 3, "border.color": ink, "padding.width": 9, "padding.height": 6,
+        "window.client.padding.width": 0, "window.handle.width": 0, "window.label.text.justify": "center",
+        "window.active.title.bg": "flat solid", "window.active.title.bg.color": accent,
+        "window.inactive.title.bg": "flat solid", "window.inactive.title.bg.color": soft,
+        "window.active.title.separator.color": ink, "window.inactive.title.separator.color": ink,
+        "window.active.label.bg": "parentrelative", "window.inactive.label.bg": "parentrelative",
+        "window.active.label.text.color": ink, "window.inactive.label.text.color": ink,
+        "window.active.button.unpressed.bg": "flat solid border", "window.active.button.unpressed.bg.color": paper,
+        "window.active.button.unpressed.bg.border.color": ink, "window.active.button.unpressed.image.color": ink,
+        "window.active.button.hover.bg": "flat solid border", "window.active.button.hover.bg.color": soft,
+        "window.active.button.hover.bg.border.color": ink, "window.active.button.hover.image.color": ink,
+        "window.active.button.pressed.bg": "flat solid border", "window.active.button.pressed.bg.color": ink,
+        "window.active.button.pressed.bg.border.color": ink, "window.active.button.pressed.image.color": paper,
+        "window.inactive.button.unpressed.bg": "parentrelative", "window.inactive.button.unpressed.image.color": ink,
+        "menu.border.width": 3, "menu.border.color": ink, "menu.items.bg": "flat solid", "menu.items.bg.color": paper,
+        "menu.items.text.color": ink, "menu.items.active.bg": "flat solid", "menu.items.active.bg.color": accent,
+        "menu.items.active.text.color": ink, "menu.title.bg": "flat solid", "menu.title.bg.color": accent,
+        "menu.title.text.color": ink, "osd.bg": "flat solid", "osd.bg.color": paper, "osd.label.text.color": ink,
+        "osd.border.width": 3, "osd.border.color": ink,
+    }
+    (folder / "themerc").write_text("".join(f"{key}: {value}\n" for key, value in lines.items()))
+    applications(c)
+    dunst = Path(GLib.get_user_config_dir()) / "dunst"
+    dunst.mkdir(parents=True, exist_ok=True)
+    (dunst / "dunstrc").write_text(
+        f'[global]\nfont = Nunito Bold 10\norigin = top-right\noffset = 60x12\nwidth = 300\nframe_width = 3\n'
+        f'frame_color = "{ink}"\ncorner_radius = 0\npadding = 12\nhorizontal_padding = 14\nicon_theme = Papirus\n'
+        f'enable_recursive_icon_lookup = true\n'
+        + "".join(f'[urgency_{u}]\nbackground = "{paper}"\nforeground = "{ink}"\n' for u in ("low", "normal", "critical")))

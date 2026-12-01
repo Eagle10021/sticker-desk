@@ -1,0 +1,17 @@
+#!/bin/sh
+# Booted over the network: NetworkManager must not reconfigure the wire, which would cut off the
+# system's own disk. Wi-Fi stays under its control. The name server comes from the boot's DHCP answer.
+mkdir -p /run/NetworkManager/conf.d
+printf '[keyfile]\nunmanaged-devices=type:ethernet\n' > /run/NetworkManager/conf.d/10-netboot.conf
+for answer in /run/net-*.conf; do
+    [ -r "$answer" ] || continue
+    . "$answer"
+    [ -n "${IPV4DNS0:-}" ] && [ "$IPV4DNS0" != 0.0.0.0 ] && printf 'nameserver %s\n' "$IPV4DNS0" > /etc/resolv.conf
+done
+# A trial boot from the laptop (never an installed system) lets the logged-in user run sudo without a
+# password, so that the hardware can be checked over SSH.
+if grep -qw sticker.trial /proc/cmdline; then
+    echo 'eagle ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/netboot-trial
+    chmod 440 /etc/sudoers.d/netboot-trial
+fi
+exit 0

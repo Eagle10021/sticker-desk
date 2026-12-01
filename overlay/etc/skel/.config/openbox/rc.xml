@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+<focus><focusNew>yes</focusNew><followMouse>no</followMouse></focus>
+<placement><policy>Smart</policy><center>yes</center></placement>
+<theme><name>Sticker</name><titleLayout>LIMC</titleLayout><keepBorder>yes</keepBorder>
+  <font place="ActiveWindow"><name>Nunito</name><size>10</size><weight>Bold</weight></font>
+  <font place="InactiveWindow"><name>Nunito</name><size>10</size><weight>Bold</weight></font>
+</theme>
+<desktops><number>4</number><popupTime>0</popupTime></desktops>
+<resize><drawContents>no</drawContents></resize>
+<margins><top>0</top><bottom>0</bottom><left>0</left><right>0</right></margins>
+<keyboard>
+  <keybind key="XF86Launch1"><action name="Execute"><command>sdeskctl access</command></action></keybind>
+  <keybind key="XF86Launch2"><action name="Execute"><command>sdeskctl zoom</command></action></keybind>
+  <keybind key="XF86AudioRaiseVolume"><action name="Execute"><command>sdeskctl volume up</command></action></keybind>
+  <keybind key="XF86AudioLowerVolume"><action name="Execute"><command>sdeskctl volume down</command></action></keybind>
+  <keybind key="XF86AudioMute"><action name="Execute"><command>sdeskctl volume mute</command></action></keybind>
+  <keybind key="XF86MonBrightnessUp"><action name="Execute"><command>sdeskctl brightness</command></action></keybind>
+  <keybind key="XF86MonBrightnessDown"><action name="Execute"><command>sdeskctl brightness</command></action></keybind>
+  <keybind key="W-space"><action name="Execute"><command>sdeskctl apps</command></action></keybind>
+  <keybind key="W-a"><action name="Execute"><command>sdeskctl quick</command></action></keybind>
+  <keybind key="W-s"><action name="Execute"><command>sdeskctl settings</command></action></keybind>
+  <keybind key="W-Return"><action name="Execute"><command>xfce4-terminal</command></action></keybind>
+  <keybind key="W-b"><action name="Execute"><command>firefox-esr</command></action></keybind>
+  <keybind key="W-e"><action name="Execute"><command>pcmanfm</command></action></keybind>
+  <keybind key="Print"><action name="Execute"><command>sdeskctl screenshot</command></action></keybind>
+  <keybind key="A-F4"><action name="Close"/></keybind>
+  <keybind key="W-q"><action name="Close"/></keybind>
+  <keybind key="W-f"><action name="ToggleMaximize"/></keybind>
+  <keybind key="A-Tab"><action name="NextWindow"/></keybind>
+  <keybind key="W-d"><action name="ToggleShowDesktop"/></keybind>
+  <keybind key="W-1"><action name="GoToDesktop"><to>1</to></action></keybind>
+  <keybind key="W-S-1"><action name="SendToDesktop"><to>1</to></action></keybind>
+  <keybind key="W-2"><action name="GoToDesktop"><to>2</to></action></keybind>
+  <keybind key="W-S-2"><action name="SendToDesktop"><to>2</to></action></keybind>
+  <keybind key="W-3"><action name="GoToDesktop"><to>3</to></action></keybind>
+  <keybind key="W-S-3"><action name="SendToDesktop"><to>3</to></action></keybind>
+  <keybind key="W-4"><action name="GoToDesktop"><to>4</to></action></keybind>
+  <keybind key="W-S-4"><action name="SendToDesktop"><to>4</to></action></keybind>
+</keyboard>
+<mouse>
+<dragThreshold>6</dragThreshold>
+<context name="Client"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind><mousebind button="Right" action="Press"><action name="Focus"/><action name="Raise"/></mousebind></context>
+<context name="Titlebar"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind><mousebind button="Left" action="Drag"><action name="Move"/></mousebind><mousebind button="Left" action="DoubleClick"><action name="ToggleMaximize"/></mousebind></context>
+<context name="Frame"><mousebind button="A-Left" action="Drag"><action name="Move"/></mousebind><mousebind button="A-Right" action="Drag"><action name="Resize"/></mousebind></context>
+<context name="BLCorner"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind><mousebind button="Left" action="Drag"><action name="Resize"/></mousebind></context><context name="BRCorner"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind><mousebind button="Left" action="Drag"><action name="Resize"/></mousebind></context><context name="TLCorner"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind><mousebind button="Left" action="Drag"><action name="Resize"/></mousebind></context><context name="TRCorner"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind><mousebind button="Left" action="Drag"><action name="Resize"/></mousebind></context><context name="Bottom"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind><mousebind button="Left" action="Drag"><action name="Resize"/></mousebind></context><context name="Left"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind><mousebind button="Left" action="Drag"><action name="Resize"/></mousebind></context><context name="Right"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind><mousebind button="Left" action="Drag"><action name="Resize"/></mousebind></context><context name="Top"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind><mousebind button="Left" action="Drag"><action name="Resize"/></mousebind></context>
+<context name="Close"><mousebind button="Left" action="Click"><action name="Close"/></mousebind></context>
+<context name="Maximize"><mousebind button="Left" action="Click"><action name="ToggleMaximize"/></mousebind></context>
+<context name="Iconify"><mousebind button="Left" action="Click"><action name="Iconify"/></mousebind></context>
+</mouse>
+<applications>
+  <application title="Sticker panel"><decor>no</decor><focus>yes</focus><layer>above</layer></application>
+  <application title="Sticker bar"><decor>no</decor><focus>no</focus><desktop>all</desktop></application>
+  <application title="Sticker desktop"><decor>no</decor><desktop>all</desktop></application>
+</applications>
+</openbox_config>

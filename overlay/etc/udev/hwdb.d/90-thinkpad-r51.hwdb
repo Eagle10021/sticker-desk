@@ -1,0 +1,10 @@
+# Scan codes are the ThinkPad driver's own. X cannot see key codes above 255, which the driver's
+# defaults for Access IBM (KEY_VENDOR) and Fn+Space (KEY_ZOOM) are, so they become PROG1 and PROG2.
+# Volume and mute are unmapped by default because the firmware changes the volume itself; they are
+# named here only so that the desktop can show the new level.
+evdev:name:ThinkPad Extra Buttons:dmi:bvn*:bvr*:bd*:svnIBM:*
+ KEYBOARD_KEY_14=volumeup
+ KEYBOARD_KEY_15=volumedown
+ KEYBOARD_KEY_16=mute
+ KEYBOARD_KEY_17=prog1
+ KEYBOARD_KEY_13=prog2

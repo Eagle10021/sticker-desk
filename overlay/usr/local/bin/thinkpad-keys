@@ -1,0 +1,18 @@
+#!/bin/sh
+# The R51's firmware announces only Fn+F3, F4, F5, F7, F8, F9 and F12 (MHKA = 0x09dc). Volume, mute,
+# Access IBM and Fn+Space are noticed by the driver polling CMOS memory, once they are in the mask.
+# The amplifier's level is noted at start and put back at shut-down, so that Windows XP finds it as
+# it was left there.
+dir=/sys/devices/platform/thinkpad_acpi
+amp=/proc/acpi/ibm/volume
+case "${1:-start}" in
+start)
+    awk '/^level:/ { print $2 }' "$amp" > /run/thinkpad-amp 2>/dev/null
+    cat "$dir/hotkey_all_mask" >/dev/null
+    echo 0x00ffffff > "$dir/hotkey_mask"
+    ;;
+stop)
+    [ -s /run/thinkpad-amp ] && grep -q '<level>' "$amp" && echo "level $(cat /run/thinkpad-amp)" > "$amp"
+    ;;
+esac
+exit 0

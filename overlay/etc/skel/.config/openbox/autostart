@@ -1,0 +1,4 @@
+xset s 600 600 dpms 900 900 900 &
+(sleep 1; dunst) &
+(sleep 1; pcmanfm --daemon-mode) &
+/usr/local/share/sticker-desk/sdesk.py > "$HOME/.sticker-desk.log" 2>&1 &

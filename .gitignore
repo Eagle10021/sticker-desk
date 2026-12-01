@@ -1,0 +1,5 @@
+build/
+# The laptop's own firmware tables and Windows settings: not for publishing.
+firmware/
+tools/local.conf
+__pycache__/

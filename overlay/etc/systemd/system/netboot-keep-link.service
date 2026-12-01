@@ -1,0 +1,11 @@
+[Unit]
+Description=Leave alone the network link that the system itself is loaded over
+ConditionKernelCommandLine=nbdroot
+Before=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/netboot-keep-link
+
+[Install]
+WantedBy=multi-user.target

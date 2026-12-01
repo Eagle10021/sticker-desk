@@ -1,0 +1,9 @@
+#!/usr/bin/python3 -SI
+"""Sends a request to the running desktop, for key bindings."""
+import os
+import socket
+import sys
+
+with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+    s.connect(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "sticker-desk.sock"))
+    s.sendall(" ".join(sys.argv[1:]).encode())

@@ -1,0 +1,3 @@
+# Copy to local.conf, which stays out of the repository.
+R51_MAC=aa:bb:cc:dd:ee:ff
+TIMEZONE=Etc/UTC
