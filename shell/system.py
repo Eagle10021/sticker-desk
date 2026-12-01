@@ -144,13 +144,20 @@ def set_brightness(fraction):
 
 
 def wifi():
-    """(radio on, name of the network)."""
-    radio = run("nmcli", "radio", "wifi").strip() == "enabled"
+    """(radio on, name of the network), or None when the answer did not come.
+
+    Asked of the network device itself. Listing the networks in range can start a scan, which takes
+    this laptop's old card longer than the wait here, and made the icon flicker to disconnected."""
+    radio = run("nmcli", "radio", "wifi").strip()
+    devices = run("nmcli", "-t", "-f", "type,state,connection", "device")
+    if not radio or not devices:
+        return None
     name = ""
-    for line in run("nmcli", "-t", "-f", "active,ssid", "device", "wifi").splitlines():
-        if line.startswith("yes:"):
-            name = line[4:]
-    return radio, name
+    for line in devices.splitlines():
+        kind, state, connection = (line.split(":", 2) + ["", ""])[:3]
+        if kind == "wifi" and state.startswith("connected"):
+            name = connection.replace("\\:", ":")
+    return radio == "enabled", name
 
 
 def set_wifi(on):

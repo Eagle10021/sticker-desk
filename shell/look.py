@@ -16,7 +16,7 @@ import cairo  # noqa: E402
 import material  # noqa: E402
 
 SHARE = Path(__file__).resolve().parent
-if not (SHARE / "wallpaper-spring.jpg").exists():
+if not (SHARE / "wallpaper-estella.jpg").exists():
     SHARE = SHARE.parent / "assets"
 CONFIG = Path(GLib.get_user_config_dir()) / "sticker-desk" / "config.json"
 
@@ -35,10 +35,18 @@ PALETTES = {
 }
 
 DEFAULTS = dict(
-    palette="Wallpaper", seed=0, variant="Tonal", dark=False, motion="full", effects="hearts", wallpaper=str(SHARE / "wallpaper-spring.jpg"), name="", city="", picture="",
+    palette="Wallpaper", seed=0, variant="Tonal", dark=False, motion="full", effects="hearts", wallpaper=str(SHARE / "wallpaper-estella.jpg"), name="", city="", picture="",
     widgets=dict(weather=True, calendar=True, palette=True, profile=True, clock=True, todo=True, note=True, picture=True, playing=True),
     clock24=True, layout={}, styles={}, bars={}, bar_hide=True, stickers=None, todo=[], note="", volume=None, access="apps", zoom="quick", access_command="",
 )
+
+
+# The wallpapers that come with the desktop, in the order the settings show them.
+PAPERS = ["estella", "rossi", "phrolova", "shorekeeper", "miku", "teto"]
+
+
+def papers():
+    return [path for path in (SHARE / f"wallpaper-{name}.jpg" for name in PAPERS) if path.exists()]
 
 
 class Settings(dict):
@@ -54,6 +62,9 @@ class Settings(dict):
             self["widgets"] = widgets
         except (OSError, ValueError):
             pass
+        # A wallpaper that has since gone, as when the set is changed, gives way to the usual one.
+        if not os.path.exists(self["wallpaper"]):
+            self["wallpaper"] = DEFAULTS["wallpaper"]
 
     def save(self, tell=True):
         CONFIG.parent.mkdir(parents=True, exist_ok=True)

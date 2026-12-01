@@ -20,6 +20,13 @@ printf '0.0 0 0.0\n0\nLOCAL\n' > "$R/etc/adjtime"
 # One user, without a password until one is set on the machine itself.
 for g in sudo audio video plugdev netdev input; do chroot "$R" getent group "$g" >/dev/null || chroot "$R" groupadd -r "$g"; done
 chroot "$R" useradd -m -s /bin/bash -G sudo,audio,video,plugdev,netdev,input eagle
+# The pictures, where a person would look for them.
+install -d "$R/home/eagle/Pictures/Anime/pfp"
+for name in Estella Rossi Phrolova Shorekeeper Miku Teto; do
+    lower=$(echo "$name" | tr A-Z a-z)
+    cp "assets/wallpaper-$lower.jpg" "$R/home/eagle/Pictures/Anime/$name.jpg"
+    cp "overlay/etc/skel/.config/fastfetch/pictures/$lower.png" "$R/home/eagle/Pictures/Anime/pfp/$name.png"
+done
 install -d -m 700 "$R/home/eagle/.ssh"
 if [ -f build/authorized_keys ]; then install -m 600 build/authorized_keys "$R/home/eagle/.ssh/authorized_keys"; fi
 chroot "$R" chown -R eagle:eagle /home/eagle

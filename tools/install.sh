@@ -117,7 +117,7 @@ XP
     # An entry for firmware setup, which this old BIOS does not offer.
     chmod -x $target/etc/grub.d/30_uefi-firmware 2>/dev/null || true
     install -m 755 /tmp/grub-theme.py $target/tmp/grub-theme.py
-    chroot $target python3 /tmp/grub-theme.py /usr/local/share/sticker-desk/wallpaper-spring.jpg /boot/grub/themes/sticker /home/eagle/.config/sticker-desk/config.json
+    chroot $target python3 /tmp/grub-theme.py /usr/local/share/sticker-desk/wallpaper-estella.jpg /boot/grub/themes/sticker /home/eagle/.config/sticker-desk/config.json
     chroot $target chown -R eagle:eagle /home/eagle
     chroot $target grub-install --target=i386-pc "$disk"
     chroot $target update-grub

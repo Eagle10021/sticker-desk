@@ -3,8 +3,8 @@
 > **Made with an LLM.** The desktop built for this project, with the scripts that set it up, was
 > written with a large language model, Anthropic's Claude, directed and tried out on the real laptop
 > by its owner. Linux itself was not: the kernel and programs are Debian's, used as they come. No
-> graphics or images were generated: the pictures are official game art and fan art, credited under
-> [Art and credits](#art-and-credits).
+> graphics or images were generated: the pictures are official art, and the terminal's text art was
+> drawn by people, all credited under [Art and credits](#art-and-credits).
 
 A small 32-bit Linux with a sticker-scrapbook desktop, to sit beside Windows XP on a ThinkPad R51
 (2887AU1: Pentium M without PAE, 2 GB, Intel 855GM, 1024 x 768).
@@ -46,7 +46,7 @@ and Linux starts in about 45 seconds.
   shows a real picture. On the R51 kitty opens in about 3 seconds and idles at 2% processor.
 - ThinkPad buttons: volume in 5% steps, mute, Access IBM and Fn+Space.
 
-![Weather card](screenshots/weather-card.png)
+![The six wallpapers, each with the colours taken from it](screenshots/wallpapers.png)
 
 ![Kitty's picture greeting and the taskbar](screenshots/kitty.png)
 
@@ -60,6 +60,8 @@ would be refused.
     tools/build.sh      # needs Docker; writes build/rootfs.ext4, the kernel and the boot files
     tools/vm.sh         # boots it in QEMU without PAE (ssh -p 2251 eagle@127.0.0.1)
     tools/dev.sh        # pushes desktop changes into that virtual machine
+
+The wallpapers and round profile pictures are also put in `~/Pictures/Anime`.
 
 The build adds `~/.ssh/id_ed25519.pub` to the system. Its user, `eagle`, has no password until one
 is set on the machine.
@@ -146,13 +148,21 @@ pictures and font. `firmware/` (the laptop's own tables) is kept out of the repo
 
 ## Art and credits
 
-- *Wuthering Waves* and Cartethyia belong to **Kuro Games**. `wallpaper-spring.jpg` and
-  `wallpaper-winter.jpg` are official art, only cropped and resized.
-- `wallpaper-meadow@swd3e22.jpg` is fan art by **@swd3e22**.
-- The kitty greeting picture (`overlay/etc/skel/.config/fastfetch/picture.png`) is official art by
-  Kuro Games, cropped to a circle.
-- This is a personal, non-commercial project, not affiliated with Kuro Games, Lenovo or IBM.
-- Terminal greeting art, unchanged with signatures: Mihoshi from *Tenchi Muyo* by Dov Sherman, and
+Official art only, cropped and resized (Miku and Teto also set on a plain background). Nothing is
+generated or redrawn.
+
+| Wallpaper and picture | Source | Owner |
+| --- | --- | --- |
+| Estella | *Arknights: Endfield* official art | Hypergryph / GRYPHLINE |
+| Rossi | *Arknights: Endfield* operator splash art, from endfield.wiki.gg | Hypergryph / GRYPHLINE |
+| Phrolova | *Wuthering Waves* promotional art | Kuro Games |
+| Shorekeeper | *Wuthering Waves* official art | Kuro Games |
+| Hatsune Miku | Official illustration by KEI, piapro.net | Crypton Future Media |
+| Kasane Teto | Synthesizer V 2 official illustration, kasaneteto.jp | TWINDRILL |
+
+This is a personal, non-commercial project, not affiliated with any of these companies, Lenovo or IBM.
+
+- Terminal text art, unchanged with signatures: Mihoshi from *Tenchi Muyo* by Dov Sherman, and
   others to choose from by cgmm and ejm (ascii.co.uk), Joan G. Stark (jgs), Hayley Jane Wakenshaw
   (hjw) and Marie Bird (Valkyrie) (asciiart.eu). See
   `overlay/etc/skel/.config/fastfetch/art/CREDITS.txt`.

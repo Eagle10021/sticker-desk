@@ -9,7 +9,7 @@ import anim
 import decor
 import material
 import system
-from look import PALETTES, SHARE, Canvas, cover, icon, kept, rounded, source, sticker, text
+from look import PALETTES, Canvas, cover, icon, kept, papers, rounded, source, sticker, text
 
 
 def screen_size():
@@ -488,7 +488,7 @@ def prepare(settings):
     for app in installed()[:Apps.COLUMNS * Apps.ROWS]:
         icon(ctx, app.get_icon() or "application-x-executable", 0, 0, 42)
     sizes = [(settings["wallpaper"], width - 20, height - 20) for width, height in ((380, 640), (380, 600), (720, 520))]
-    sizes += [(str(path), 186, 104) for path in sorted(SHARE.glob("wallpaper-*.jpg"))[:3]]
+    sizes += [(str(path), 90, 68) for path in papers()[:6]]
     for path, width, height in sizes:
         try:
             cover(path, width, height)
@@ -772,21 +772,20 @@ class Preferences(Phone):
             for i, name in enumerate(PALETTES):
                 self.chip(ctx, c, 52 + i * 124, 208, 114, 32, name, lambda n=name: self.colour(palette=n), self.settings["palette"] == name)
             heading("WALLPAPER", 258)
-            papers = sorted(SHARE.glob("wallpaper-*.jpg"))
-            for i, path in enumerate(papers[:3]):
-                x = 52 + i * 204
-                if not hasattr(self, "thumbs"):
-                    self.thumbs = {}
+            if not hasattr(self, "thumbs"):
+                self.thumbs = {}
+            for i, path in enumerate(papers()[:6]):
+                x = 52 + i * 104
                 if path not in self.thumbs:
-                    self.thumbs[path] = cover(str(path), 186, 104)
-                if self.popping(ctx, x, 278, 190, 108):
-                    sticker(ctx, c, x, 278, 190, 108, c["accent"] if self.settings["wallpaper"] == str(path) else None, r=10)
-                    ctx.set_source_surface(self.thumbs[path], x + 2, 280)
-                    rounded(ctx, x + 4, 282, 182, 100, 7)
+                    self.thumbs[path] = cover(str(path), 90, 68)
+                if self.popping(ctx, x, 280, 96, 74):
+                    sticker(ctx, c, x, 280, 96, 74, c["accent"] if self.settings["wallpaper"] == str(path) else None, r=10)
+                    ctx.set_source_surface(self.thumbs[path], x + 3, 283)
+                    rounded(ctx, x + 3, 283, 90, 68, 7)
                     ctx.fill()
                 ctx.restore()
-                text(ctx, x + 95, 394, path.stem.replace("wallpaper-", ""), 11, c["ink"], 800, "center")
-                self.canvas.hit(x, 278, 190, 108, lambda p=str(path): self.paper(p))
+                text(ctx, x + 48, 362, path.stem.replace("wallpaper-", "").title(), 11, c["ink"], 800, "center", width=100)
+                self.canvas.hit(x, 280, 96, 74, lambda p=str(path): self.paper(p))
             self.chip(ctx, c, 52, 430, 220, 34, "Choose another picture", self.wallpaper)
         elif self.tab == "Cards":
             heading("ON THE DESKTOP", 120)

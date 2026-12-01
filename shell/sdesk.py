@@ -91,7 +91,7 @@ class Shell:
         self.amp_muted, self.steadying = False, 0
         self.take_amp()
         self.sound = system.volume()
-        self.network = system.wifi()
+        self.network = system.wifi() or (False, "")
         self.applied = None
         self.style()
         self.player = Player(lambda: hasattr(self, "desk") and self.desk.redraw())
@@ -200,6 +200,7 @@ class Shell:
             GLib.idle_add(answered, system.volume(), system.wifi())
 
         def answered(sound, network):
+            network = network or self.network  # no answer this time: keep what is known
             changed = (sound, network) != (self.sound, self.network)
             self.sound, self.network = sound, network
             if changed:

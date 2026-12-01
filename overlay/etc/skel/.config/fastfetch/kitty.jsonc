@@ -1,6 +1,6 @@
 {
-  // For kitty, which shows real pictures: replace picture.png to change it. The one included is
-  // official Wuthering Waves art, cropped (see the project's credits).
+  // For kitty, which shows real pictures: copy one of pictures/ (estella, rossi, phrolova,
+  // shorekeeper, miku, teto), or any picture of your own, over picture.png. Credits are in the README.
   "logo": { "type": "kitty-direct", "source": "~/.config/fastfetch/picture.png", "width": 30, "height": 15,
             "padding": { "top": 4, "left": 1, "right": 3 } },
   "display": { "separator": "  ", "color": { "keys": "magenta", "title": "magenta" } },
