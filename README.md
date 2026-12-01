@@ -92,6 +92,14 @@ seconds, with Windows XP as the other choice. Before restarting, set a password 
 `sudo chroot /mnt/sticker passwd eagle`. Windows checks its disk once on its first start after the
 resize.
 
+## See it from another computer
+
+    tools/view.sh eagle@ADDRESS      # needs TigerVNC's vncviewer on the viewing computer
+
+Shows the laptop's screen in a window, with its mouse and keyboard. A VNC server is started over SSH
+for that one viewing, reachable only from the laptop itself, and ends when the window closes, so
+nothing listens on the network the rest of the time. Sound is not carried.
+
 ## Cards and decorations
 
 Hold a card or an empty spot (or right-click) to arrange. Drag a card to move it; its three dots
