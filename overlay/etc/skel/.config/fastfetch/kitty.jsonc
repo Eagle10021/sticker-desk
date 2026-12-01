@@ -1,0 +1,28 @@
+{
+  // For kitty, which shows real pictures: replace picture.png to change it. The one included is
+  // official Wuthering Waves art, cropped (see the project's credits).
+  "logo": { "type": "kitty-direct", "source": "~/.config/fastfetch/picture.png", "width": 30, "height": 15,
+            "padding": { "top": 4, "left": 1, "right": 3 } },
+  "display": { "separator": "  ", "color": { "keys": "magenta", "title": "magenta" } },
+  "modules": [
+    { "type": "title", "format": "♡  {user-name} @ {host-name}  ♡" },
+    { "type": "custom", "format": "{#35}✦ · ˚ · ✿ · ˚ · ✧ · ˚ · ♡ · ˚ · ✧ · ˚ · ✿ · ˚ · ✦" },
+    { "type": "host",    "key": "♡ laptop  " },
+    { "type": "cpu",     "key": "♡ cpu     ", "format": "{name}" },
+    { "type": "gpu",     "key": "♡ graphics", "hideType": "discrete", "format": "{name}" },
+    { "type": "memory",  "key": "♡ memory  " },
+    { "type": "disk",    "key": "♡ disk    ", "folders": "/" },
+    { "type": "physicaldisk", "namePrefix": "ATA", "key": "♡ drive   ", "format": "{name} ({size})" },
+    { "type": "display", "key": "♡ screen  " },
+    { "type": "battery", "key": "♡ battery " },
+    "break",
+    { "type": "os",       "key": "✿ system  " },
+    { "type": "kernel",   "key": "✿ kernel  " },
+    { "type": "wm",       "key": "✿ desktop ", "format": "Sticker Desk on {pretty-name}" },
+    { "type": "shell",    "key": "✿ shell   " },
+    { "type": "packages", "key": "✿ packages" },
+    { "type": "uptime",   "key": "✿ up for  " },
+    "break",
+    { "type": "custom", "key": " ", "format": "{#91}♥   {#93}♥   {#92}♥   {#96}♥   {#94}♥   {#95}♥   {#97}♥" }
+  ]
+}

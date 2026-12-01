@@ -9,10 +9,29 @@
 A small 32-bit Linux with a sticker-scrapbook desktop, to sit beside Windows XP on a ThinkPad R51
 (2887AU1: Pentium M without PAE, 2 GB, Intel 855GM, 1024 x 768).
 
-![The desktop on the R51](screenshots/decorated.png)
+![Sticker Desk on the R51 with its terminal greeting](screenshots/fastfetch.png)
 
-**State:** boots and runs on the R51 over the network, with nothing written to its disk. Installing
-it beside XP is not done yet. "Sticker Desk" is a working name.
+**State:** installed on the R51 beside Windows XP, with a themed boot menu. "Sticker Desk" is a
+working name.
+
+## The laptop
+
+| Part | What it is |
+| --- | --- |
+| Model | IBM ThinkPad R51, 2887AU1 (BIOS 1VET58WW 1.16) |
+| Processor | Intel Pentium M 1.7 GHz, one core, SSE2, no PAE |
+| Memory | 2 GB |
+| Graphics | Intel 82852/855GM, 2D acceleration only |
+| Screen | 1024 x 768 |
+| Storage | Hitachi HTS726060M9AT00, 60 GB IDE; Matsushita UJ-811 DVD drive |
+| Network | Intel 82541GI gigabit Ethernet; Atheros AR5212 Wi-Fi (802.11a/b/g) |
+| Sound | Intel ICH4 AC'97 with AD1981B |
+| Disk layout | Windows XP 20 GB, swap 2 GB, Linux 34 GB |
+
+On this machine the installed system uses about 2.9 GB of disk and about 0.4 GB of memory when idle,
+and Linux starts in about 45 seconds.
+
+![The desktop](screenshots/decorated.png)
 
 ## What it does
 
@@ -23,9 +42,17 @@ it beside XP is not done yet. "Sticker Desk" is a working name.
 - Cards: weather, calendar, flip clock (12 or 24 hour), to-do, note, picture, now playing.
 - Washi tape, charms, shaped and patterned cards, tilt, die-cut and photo stickers, tap effects.
 - Bouncy animations at about 30 frames a second on the R51, without a compositor or 3D.
+- Two terminals: xfce4-terminal for everyday use, and kitty, drawn in software, where `fastfetch`
+  shows a real picture. On the R51 kitty opens in about 3 seconds and idles at 2% processor.
 - ThinkPad buttons: volume in 5% steps, mute, Access IBM and Fn+Space.
 
 ![Weather card](screenshots/weather-card.png)
+
+![Kitty's picture greeting and the taskbar](screenshots/kitty.png)
+
+After changing the desktop's files on the laptop, `sdeskctl restart` reloads it. Starting it afresh
+over SSH instead would leave it outside the local session, and network and power requests from it
+would be refused.
 
 ## Build and try
 
@@ -48,6 +75,21 @@ closes it again. The disk is served from `build/netboot.qcow2`. A trial boot lik
 without a password over SSH (`sticker.trial`); an installed system must not use that option.
 `tools/netboot-test.sh` does the same inside QEMU.
 
+## Install beside Windows XP
+
+**Back up the disk first.** This shrinks the Windows partition and replaces the boot record. The
+script expects a plain XP disk, one NTFS partition starting at sector 63, and refuses anything else,
+including a Windows that was not shut down cleanly. It has been run on one laptop, the R51 above.
+
+    OUT=build/release tools/build.sh        # the system to install
+    # network-boot the laptop as above, then:
+    tools/install-laptop.sh eagle@ADDRESS
+
+XP keeps 20 GB, 2 GB becomes swap and the rest Linux. The GRUB menu starts Sticker Desk after 60
+seconds, with Windows XP as the other choice. Before restarting, set a password on the laptop:
+`sudo chroot /mnt/sticker passwd eagle`. Windows checks its disk once on its first start after the
+resize.
+
 ## Cards and decorations
 
 Hold a card or an empty spot (or right-click) to arrange. Drag a card to move it; its three dots
@@ -58,6 +100,11 @@ charm. "Stickers" adds die-cut shapes or a picture, each sized and turned with o
 The to-do list, note and picture take any shape; the others grow in proportion, from 65% to 180%.
 
 ## Side bars
+
+The right bar is also the taskbar. Pinned programs come first, then anything else with a window.
+Marks beside an icon count its windows; the open one is tinted. A click brings a program forward,
+steps through its windows or puts it away; a middle click starts it again; pointing at an icon shows
+its title.
 
 Each bar reserves its width with a strut. While a window is maximized the bars slide away; the
 pointer at a screen edge brings a bar back over it. While arranging, a dot beside each bar sets its
@@ -89,9 +136,8 @@ Fn keys.
 
 ## Left to do
 
-1. Install beside XP: back up the disk, shrink XP, add a themed GRUB menu.
-2. Sleep and the remaining Fn keys.
-3. Heavy web pages rendered on a home server, a Discord client, a focus mode.
+1. Sleep, hibernate and the remaining Fn keys.
+2. Heavy web pages rendered on a home server, a Discord client, a focus mode.
 
 ## Layout
 
@@ -103,6 +149,12 @@ pictures and font. `firmware/` (the laptop's own tables) is kept out of the repo
 - *Wuthering Waves* and Cartethyia belong to **Kuro Games**. `wallpaper-spring.jpg` and
   `wallpaper-winter.jpg` are official art, only cropped and resized.
 - `wallpaper-meadow@swd3e22.jpg` is fan art by **@swd3e22**.
+- The kitty greeting picture (`overlay/etc/skel/.config/fastfetch/picture.png`) is official art by
+  Kuro Games, cropped to a circle.
 - This is a personal, non-commercial project, not affiliated with Kuro Games, Lenovo or IBM.
+- Terminal greeting art, unchanged with signatures: Mihoshi from *Tenchi Muyo* by Dov Sherman, and
+  others to choose from by cgmm and ejm (ascii.co.uk), Joan G. Stark (jgs), Hayley Jane Wakenshaw
+  (hjw) and Marie Bird (Valkyrie) (asciiart.eu). See
+  `overlay/etc/skel/.config/fastfetch/art/CREDITS.txt`.
 - The look follows a desktop shared on TikTok by @acewalker020.
 - Nunito: SIL Open Font License (`assets/Nunito-OFL.txt`).

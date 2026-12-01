@@ -243,6 +243,7 @@ class Canvas(Gtk.DrawingArea):
         super().__init__()
         self.paint = paint
         self.hits = []
+        self.middles, self.tips = [], []  # areas answering a middle click, and what areas are called
         self.drag = None
         self.pressed = None
         self.missed = None
@@ -257,7 +258,28 @@ class Canvas(Gtk.DrawingArea):
         self.connect("button-release-event", self._release)
         self.connect("motion-notify-event", self._motion)
 
+    def middle(self, x, y, w, h, press):
+        self.middles.append((x, y, w, h, press))
+
+    def tip(self, x, y, w, h, words):
+        self.tips.append((x, y, w, h, words))
+
+    def describe(self, _widget, px, py, _keyboard, tooltip):
+        for x, y, w, h, words in self.tips:
+            if x <= px <= x + w and y <= py <= y + h:
+                tooltip.set_text(words)
+                tooltip.set_tip_area(self.area(x, y, w, h))
+                return True
+        return False
+
+    @staticmethod
+    def area(x, y, w, h):
+        box = Gdk.Rectangle()
+        box.x, box.y, box.width, box.height = int(x), int(y), int(w), int(h)
+        return box
+
     def _draw(self, _widget, ctx):
+        self.middles, self.tips = [], []
         self.hits = []
         self.paint(ctx)
         return False
@@ -271,6 +293,11 @@ class Canvas(Gtk.DrawingArea):
         if event.button == 3 and self.arrange:
             self.arrange.finish() if self.arrange.active else self.arrange.start()
             return True
+        if event.button == 2:
+            for x, y, w, h, press in self.middles:
+                if x <= event.x <= x + w and y <= event.y <= y + h:
+                    press()
+                    return True
         if event.button != 1:
             return False
         if self.arrange and self.arrange.active:

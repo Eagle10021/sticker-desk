@@ -31,15 +31,30 @@ button:hover {{ background: {soft}; }}
 button:active, button:checked {{ background: {accent}; box-shadow: none; }}
 headerbar button.titlebutton, toolbar button, notebook tab button {{ box-shadow: none; }}
 entry {{ border: 2px solid {ink}; border-radius: 10px; }}
+tooltip, tooltip.background {{ background: {paper}; border: 2px solid {ink}; border-radius: 10px; }}
+tooltip *, tooltip label {{ background: transparent; color: {ink}; text-shadow: none; font-weight: bold; }}
 """
     folder = Path(GLib.get_user_config_dir()) / "gtk-3.0"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "gtk.css").write_text(css)
-    for key, value in (("color-background", c["bar"]), ("color-foreground", "#fdeef6"), ("color-cursor", accent)):
+    shades = ["#3b3048", "#ff8fa3", "#a9e5b0", "#ffe29a", "#a8c7fa", "#f5a9d0", "#9fe3e3", "#f3e9f5",
+              "#6d6080", "#ffb3c1", "#c5f2ca", "#ffefc2", "#c9dcff", "#ffcbe5", "#c6f3f3", "#ffffff"]
+    kitty(c, shades)
+    for key, value in (("color-background", c["bar"]), ("color-foreground", "#fdeef6"), ("color-cursor", accent),
+                       ("color-palette", ";".join(shades))):
         subprocess.run(["xfconf-query", "-c", "xfce4-terminal", "-p", "/" + key, "-n", "-t", "string", "-s", value],
                        check=False, capture_output=True)
     subprocess.run(["xfconf-query", "-c", "xfce4-terminal", "-p", "/font-name", "-n", "-t", "string", "-s", "Noto Sans Mono 10"],
                    check=False, capture_output=True)
+
+
+def kitty(c, shades):
+    """The same colours for kitty, which reads them from its own file."""
+    lines = [f"background {c['bar']}", "foreground #fdeef6", f"cursor {c['accent']}"]
+    lines += [f"color{i} {shade}" for i, shade in enumerate(shades)]
+    folder = Path(GLib.get_user_config_dir()) / "kitty"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "theme.conf").write_text("\n".join(lines) + "\n")
 
 
 def write(c):

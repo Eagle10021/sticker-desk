@@ -1,0 +1,14 @@
+ASCII art by their artists, unchanged, with signatures kept.
+
+From https://ascii.co.uk (art/anime and art/sailormoon):
+mihoshi.txt        Dov Sherman (Mihoshi from "Tenchi Muyo")
+girl-cgmm.txt      cgmm
+sailor-ejm.txt     ejm
+The characters belong to their series' owners.
+
+From https://www.asciiart.eu:
+
+butterfly.txt      Joan G. Stark (jgs)
+butterfly-hjw.txt  Hayley Jane Wakenshaw (hjw)
+bouquet.txt        Joan G. Stark (jgs)
+unicorn.txt        Marie Bird (Valkyrie)

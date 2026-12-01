@@ -1,0 +1,7 @@
+// The laptop's owner sits at it: restarting, sleeping and joining networks need no password, even
+// while the same person is also logged in over SSH.
+polkit.addRule(function (action, subject) {
+    if (!subject.local || !subject.active || !subject.isInGroup("sudo")) return;
+    if (/^org\.freedesktop\.login1\.(reboot|power-off|suspend|hibernate)(-multiple-sessions)?$/.test(action.id) ||
+        /^org\.freedesktop\.NetworkManager\./.test(action.id)) return polkit.Result.YES;
+});

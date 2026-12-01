@@ -3,6 +3,7 @@
 # and copies out its kernel and initramfs for booting in QEMU.
 set -eu
 cd /work
+out=${OUT:-build}
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -qq -y mmdebstrap e2fsprogs debian-archive-keyring pxelinux syslinux-common >/dev/null
@@ -24,16 +25,19 @@ cp tools/requirements.txt /tmp/root/tmp/
 chroot /tmp/root env PIP_ROOT_USER_ACTION=ignore python3 -m pip install -q --break-system-packages --no-deps --no-build-isolation \
   --no-cache-dir --require-hashes --no-binary :all: -r /tmp/requirements.txt
 sh tools/configure.sh /tmp/root
-mkdir -p build
-cp "$(ls /tmp/root/boot/vmlinuz-* | sort -V | tail -1)" build/vmlinuz
-cp "$(ls /tmp/root/boot/initrd.img-* | sort -V | tail -1)" build/initrd.img
+mkdir -p "$out"
+cp "$(ls /tmp/root/boot/vmlinuz-* | sort -V | tail -1)" "$out/vmlinuz"
+cp "$(ls /tmp/root/boot/initrd.img-* | sort -V | tail -1)" "$out/initrd.img"
 # What a network boot serves; tools/netboot.sh adds the boot settings.
-mkdir -p build/netboot/pxelinux.cfg
-cp /usr/lib/PXELINUX/pxelinux.0 /usr/lib/syslinux/modules/bios/ldlinux.c32 build/netboot/
-cp build/vmlinuz build/initrd.img build/netboot/
-chmod 644 build/netboot/vmlinuz build/netboot/initrd.img
-rm -f build/rootfs.ext4 build/netboot.qcow2 build/vm.qcow2
-mke2fs -q -t ext4 -L sticker -d /tmp/root build/rootfs.ext4 8G
+mkdir -p "$out/netboot/pxelinux.cfg"
+cp /usr/lib/PXELINUX/pxelinux.0 /usr/lib/syslinux/modules/bios/ldlinux.c32 "$out/netboot/"
+cp "$out/vmlinuz" "$out/initrd.img" "$out/netboot/"
+chmod 644 "$out/netboot/vmlinuz" "$out/netboot/initrd.img"
+rm -f "$out/rootfs.ext4" "$out/netboot.qcow2" "$out/vm.qcow2"
+mke2fs -q -t ext4 -L sticker -d /tmp/root "$out/rootfs.ext4" 8G
+# The same system as an archive, which the installer unpacks onto the laptop's own disk.
+apt-get install -qq -y zstd >/dev/null
+tar --numeric-owner --xattrs --xattrs-include='*' -C /tmp/root -cf - . | zstd -q -3 -f -o "$out/rootfs.tar.zst"
 du -sh /tmp/root | sed 's/^/installed size: /'
 chroot /tmp/root dpkg-query -W linux-image-6\* firefox-esr libreoffice-writer openbox
-chown -R "${OWNER:-0:0}" build
+chown -R "${OWNER:-0:0}" build "$out"

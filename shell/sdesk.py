@@ -20,6 +20,8 @@ gi_wnck = True
 try:
     look.gi.require_version("Wnck", "3.0")
     from gi.repository import Wnck  # noqa: E402
+    # Requests to raise a window are made the way a taskbar's are, so that they are honoured.
+    Wnck.set_client_type(Wnck.ClientType.PAGER)
 except (ValueError, ImportError):
     gi_wnck = False
 
@@ -27,6 +29,7 @@ import anim  # noqa: E402
 import desktop  # noqa: E402
 import panels  # noqa: E402
 import system  # noqa: E402
+import tasks  # noqa: E402
 import theme  # noqa: E402
 
 SOCKET = os.path.join(GLib.get_user_runtime_dir(), "sticker-desk.sock")
@@ -110,6 +113,7 @@ class Shell:
             self.screen.force_update()
             for window in self.screen.get_windows():
                 self.follow(window)
+        self.tasks = tasks.Tasks(self)
         self.arrived = (self.applied, [k for k, v in self.settings["widgets"].items() if v])
         self.settings.listeners.append(self.changed)
         self.listen()
@@ -212,11 +216,14 @@ class Shell:
     def follow(self, window):
         window.connect("state-changed", lambda *_: self.check_windows())
         window.connect("workspace-changed", lambda *_: self.check_windows())
+        for change in ("name-changed", "icon-changed"):
+            window.connect(change, lambda *_: self.dock.canvas.queue_draw())
         self.check_windows()
 
     def check_windows(self):
         """Hides the bars while a maximized window is in view, if that is wanted."""
         def check():
+            self.dock.canvas.queue_draw()
             space = self.screen.get_active_workspace()
             full = any(w.is_maximized() and not w.is_minimized() and w.get_window_type() == Wnck.WindowType.NORMAL
                        and (space is None or w.is_on_workspace(space)) for w in self.screen.get_windows())
@@ -337,6 +344,10 @@ class Shell:
             self.action(self.settings[words[0]])
         elif words[:1] == ["screenshot"]:
             self.screenshot()
+        elif words[:1] == ["restart"]:
+            # Restarted from inside, so that it stays part of the session at the laptop: one started
+            # over the network is refused network and power requests.
+            GLib.idle_add(self.restart)
         elif words[:1] == ["brightness"]:
             value = system.brightness()
             if value is not None:
@@ -365,6 +376,10 @@ class Shell:
         self.meter.display("audio-volume-muted-symbolic" if muted else "audio-volume-high-symbolic",
                            0 if muted else value, "Mute" if muted else f"{round(value * 100)}%")
         return False
+
+    def restart(self):
+        self.server.close()
+        os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve())])
 
     def listen(self):
         if os.path.exists(SOCKET):

@@ -57,8 +57,9 @@ if ip route add "$subnet" dev "$iface" src "$address" metric 50 2>/dev/null; the
 arp=$(sysctl -n net.ipv4.conf.all.arp_ignore)
 sysctl -qw net.ipv4.conf.all.arp_ignore=1
 
-# The disk is served by the ordinary user, to this network only.
-runuser -u "$SUDO_USER" -- qemu-nbd --persistent --export-name=sticker --bind="$address" --port=10809 --format=qcow2 "$build/netboot.qcow2" &
+# The disk is served by the ordinary user, to this network only. Several connections are allowed:
+# one left over from before a restart would otherwise keep the next boot waiting for ever.
+runuser -u "$SUDO_USER" -- qemu-nbd --persistent --shared=4 --export-name=sticker --bind="$address" --port=10809 --format=qcow2 "$build/netboot.qcow2" &
 disk=$!
 
 cat <<TEXT

@@ -3,7 +3,7 @@ import datetime as dt
 import math
 
 import cairo
-from gi.repository import Gdk, Gio, GLib, Gtk
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk
 
 import anim
 import decor
@@ -67,6 +67,8 @@ class Strip(Gtk.Window):
         self.place = None  # where the workspace mark is, between two numbers while it glides
         self.hop = (None, 1.0)
         self.canvas = Canvas(self.draw)
+        self.canvas.set_has_tooltip(True)
+        self.canvas.connect("query-tooltip", self.canvas.describe)
         self.add(self.canvas)
         self.fit()
         self.show_all()
@@ -154,6 +156,8 @@ class Strip(Gtk.Window):
         ctx.restore()
         self.canvas.hits = [(x * scale, y * scale, w * scale, h * scale, press, drag)
                             for x, y, w, h, press, drag in self.canvas.hits]
+        self.canvas.middles = [(x * scale, y * scale, w * scale, h * scale, press) for x, y, w, h, press in self.canvas.middles]
+        self.canvas.tips = [(x * scale, y * scale, w * scale, h * scale, words) for x, y, w, h, words in self.canvas.tips]
 
     def glide(self, to):
         start = self.place if self.place is not None else to
@@ -216,25 +220,62 @@ def left_bar(bar, ctx, c):
     bar.round(ctx, c, tall - 36, "view-more-symbolic", lambda: bar.shell.panel("quick"))
 
 
-DOCK = [
-    ("system-search-symbolic", "apps"), ("firefox-esr", "firefox-esr"), ("system-file-manager", "pcmanfm"),
-    ("utilities-terminal", "xfce4-terminal"), ("geany", "geany"), ("libreoffice-writer", "libreoffice --writer"),
-    ("multimedia-video-player", "mpv --player-operation-mode=pseudo-gui"),
-]
-
-
 def right_dock(bar, ctx, c):
+    """The taskbar: pinned programs, a line, then anything else that is open."""
     width, tall = bar.size
-    top = (tall - len(DOCK) * 44) / 2 - 20
-    for i, (symbol, command) in enumerate(DOCK):
-        y = top + i * 44
-        if command == "apps":
-            bar.round(ctx, c, y, symbol, lambda: bar.shell.panel("apps"))
+    pinned, others = bar.shell.tasks.entries()
+    entries = pinned + others
+    line = 14 if others else 0
+    room = tall - 84  # the two buttons at the bottom
+    step = min(44, (room - line - 12) / len(entries))
+    total = len(entries) * step + line
+    top = max(10, min((tall - total) / 2 - 20, room - total))
+    size = min(30, step - 8)
+    active = bar.shell.screen.get_active_window() if bar.shell.screen else None
+    for i, entry in enumerate(entries):
+        y = top + i * step + (line if i >= len(pinned) else 0)
+        if others and i == len(pinned):
+            rounded(ctx, width / 2 - 10, y - line / 2 - 5, 20, 3, 1.5)
+            source(ctx, "#ffffff", 0.35)
+            ctx.fill()
+        if entry.command == "apps":
+            bar.round(ctx, c, y, entry.symbol, lambda: bar.shell.panel("apps"))
+            bar.canvas.tip(2, y - 4, width - 4, step - 4, entry.name)
+            continue
+        focused = active is not None and active in entry.windows
+        if focused:
+            rounded(ctx, 3, y - 5, width - 6, size + 10, 12)
+            source(ctx, c["accent"], 0.4)
+            ctx.fill()
+        index, t = bar.hop
+        lift = abs(math.sin(t * math.pi * 3)) * 9 * (1 - t) if index == entry.id and anim.motion == "full" else 0
+        away = entry.windows and all(w.is_minimized() for w in entry.windows)
+        ctx.push_group()
+        if isinstance(entry.symbol, GdkPixbuf.Pixbuf):
+            picture = entry.symbol.scale_simple(int(size), int(size), GdkPixbuf.InterpType.BILINEAR)
+            Gdk.cairo_set_source_pixbuf(ctx, picture, width / 2 - size / 2, y - lift)
+            ctx.paint()
         else:
-            index, t = bar.hop
-            lift = abs(math.sin(t * math.pi * 3)) * 9 * (1 - t) if index == i and anim.motion == "full" else 0
-            icon(ctx, symbol, width / 2 - 15, y - lift, 30)
-            bar.canvas.hit(2, y - 4, width - 4, 38, lambda cmd=command, n=i: bar.launch(n, cmd))
+            icon(ctx, entry.symbol or "application-x-executable", width / 2 - size / 2, y - lift, int(size))
+        ctx.pop_group_to_source()
+        ctx.paint_with_alpha(0.45 if away else 1.0)
+        # A mark for each open window, up to three, along the screen's edge.
+        marks = min(3, len(entry.windows))
+        long = 12 if focused and marks == 1 else 5
+        high = marks * long + (marks - 1) * 3
+        for k in range(marks):
+            rounded(ctx, width - 5, y + size / 2 - high / 2 + k * (long + 3), 3.5, long, 1.75)
+            source(ctx, c["accent"] if focused else "#ffffff", 1.0 if focused else 0.7)
+            ctx.fill()
+        title = entry.windows[0].get_name() if len(entry.windows) == 1 else entry.name
+        if len(entry.windows) > 1:
+            title = f"{entry.name}: {len(entry.windows)} windows"
+        bar.canvas.tip(2, y - 4, width - 4, step - 4, title)
+        if entry.windows:
+            bar.canvas.hit(2, y - 4, width - 4, step - 4, lambda e=entry: bar.shell.tasks.press(e))
+            bar.canvas.middle(2, y - 4, width - 4, step - 4, lambda e=entry: bar.shell.tasks.another(e))
+        else:
+            bar.canvas.hit(2, y - 4, width - 4, step - 4, lambda e=entry: bar.launch(e.id, e.command))
     bar.round(ctx, c, tall - 74, "preferences-system-symbolic", lambda: bar.shell.panel("settings", "Look"))
     bar.round(ctx, c, tall - 38, "system-shutdown-symbolic", lambda: bar.shell.panel("quick"), c["accent"], 16)
 
@@ -589,7 +630,10 @@ class Quick(Phone):
         # Ending the session is asked twice, so that a stray tap does nothing.
         if self.asking == name:
             self.shell.close_panel()
-            system.start(command)
+            if command.startswith("systemctl"):
+                system.power(command)
+            else:
+                system.start(command)
         else:
             self.asking = name
 

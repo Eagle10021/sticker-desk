@@ -28,6 +28,20 @@ def start(command):
         run("notify-send", "Could not start", args[0] if args else "")
 
 
+def power(command):
+    """Asks systemd to sleep, restart or switch off, and says so if it refuses."""
+    def ask():
+        try:
+            result = subprocess.run(shlex.split(command), capture_output=True, text=True, timeout=60)
+            problem = result.stderr.strip() if result.returncode else ""
+        except (OSError, subprocess.SubprocessError) as error:
+            problem = str(error)
+        if problem:
+            run("notify-send", "The laptop did not do that", problem[:200])
+
+    threading.Thread(target=ask, daemon=True).start()
+
+
 def read(path):
     try:
         return Path(path).read_text().strip()
