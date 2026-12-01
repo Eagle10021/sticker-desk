@@ -31,6 +31,7 @@ install -d -m 700 "$R/home/eagle/.ssh"
 if [ -f build/authorized_keys ]; then install -m 600 build/authorized_keys "$R/home/eagle/.ssh/authorized_keys"; fi
 chroot "$R" chown -R eagle:eagle /home/eagle
 chroot "$R" systemctl enable -q ssh NetworkManager thinkpad-keys.service netboot-keep-link.service
+sh tools/trim.sh "$R"
 : > "$R/etc/resolv.conf"  # NetworkManager fills it in; the builder's own is not kept
 chmod 755 "$R"/usr/local/bin/*
 chroot "$R" fc-cache -f >/dev/null

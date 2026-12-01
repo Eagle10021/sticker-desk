@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Sticker Browser
+Comment=A light web browser with separate profiles
+Exec=python3 /usr/local/share/sticker-desk/browser.py %U
+Icon=web-browser
+Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=sticker-browser
+Actions=direct;home;
+
+[Desktop Action direct]
+Name=Direct profile
+Exec=python3 /usr/local/share/sticker-desk/browser.py --profile direct
+
+[Desktop Action home]
+Name=Home server profile
+Exec=python3 /usr/local/share/sticker-desk/browser.py --profile home

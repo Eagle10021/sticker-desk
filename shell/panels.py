@@ -1,6 +1,7 @@
 """The side bar, the dock, the phone-shaped pop-ups and the volume and brightness meter."""
 import datetime as dt
 import math
+from pathlib import Path
 
 import cairo
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk
@@ -158,6 +159,7 @@ class Strip(Gtk.Window):
                             for x, y, w, h, press, drag in self.canvas.hits]
         self.canvas.middles = [(x * scale, y * scale, w * scale, h * scale, press) for x, y, w, h, press in self.canvas.middles]
         self.canvas.tips = [(x * scale, y * scale, w * scale, h * scale, words) for x, y, w, h, words in self.canvas.tips]
+        self.canvas.rights = [(x * scale, y * scale, w * scale, h * scale, press) for x, y, w, h, press in self.canvas.rights]
 
     def glide(self, to):
         start = self.place if self.place is not None else to
@@ -168,9 +170,7 @@ class Strip(Gtk.Window):
 
         anim.run("workspace", 300, update)
 
-    def launch(self, index, command):
-        system.start(command)
-
+    def bounce(self, index):
         def update(t):
             self.hop = (index, t)
             self.canvas.queue_draw()
@@ -221,27 +221,25 @@ def left_bar(bar, ctx, c):
 
 
 def right_dock(bar, ctx, c):
-    """The taskbar: pinned programs, a line, then anything else that is open."""
+    """The taskbar: all apps, the pinned ones, a line, then anything else that is open."""
     width, tall = bar.size
     pinned, others = bar.shell.tasks.entries()
     entries = pinned + others
     line = 14 if others else 0
     room = tall - 84  # the two buttons at the bottom
-    step = min(44, (room - line - 12) / len(entries))
-    total = len(entries) * step + line
+    step = min(44, (room - line - 12) / (len(entries) + 1))
+    total = (len(entries) + 1) * step + line
     top = max(10, min((tall - total) / 2 - 20, room - total))
     size = min(30, step - 8)
     active = bar.shell.screen.get_active_window() if bar.shell.screen else None
+    bar.round(ctx, c, top, "system-search-symbolic", lambda: bar.shell.panel("apps"))
+    bar.canvas.tip(2, top - 4, width - 4, step - 4, "All apps")
     for i, entry in enumerate(entries):
-        y = top + i * step + (line if i >= len(pinned) else 0)
+        y = top + (i + 1) * step + (line if i >= len(pinned) else 0)
         if others and i == len(pinned):
             rounded(ctx, width / 2 - 10, y - line / 2 - 5, 20, 3, 1.5)
             source(ctx, "#ffffff", 0.35)
             ctx.fill()
-        if entry.command == "apps":
-            bar.round(ctx, c, y, entry.symbol, lambda: bar.shell.panel("apps"))
-            bar.canvas.tip(2, y - 4, width - 4, step - 4, entry.name)
-            continue
         focused = active is not None and active in entry.windows
         if focused:
             rounded(ctx, 3, y - 5, width - 6, size + 10, 12)
@@ -270,12 +268,14 @@ def right_dock(bar, ctx, c):
         title = entry.windows[0].get_name() if len(entry.windows) == 1 else entry.name
         if len(entry.windows) > 1:
             title = f"{entry.name}: {len(entry.windows)} windows"
-        bar.canvas.tip(2, y - 4, width - 4, step - 4, title)
+        area = (2, y - 4, width - 4, step - 4)
+        bar.canvas.tip(*area, title)
+        bar.canvas.right(*area, lambda event, e=entry: bar.shell.tasks.menu(e, event))
         if entry.windows:
-            bar.canvas.hit(2, y - 4, width - 4, step - 4, lambda e=entry: bar.shell.tasks.press(e))
-            bar.canvas.middle(2, y - 4, width - 4, step - 4, lambda e=entry: bar.shell.tasks.another(e))
+            bar.canvas.hit(*area, lambda e=entry: bar.shell.tasks.press(e))
+            bar.canvas.middle(*area, lambda e=entry: bar.shell.tasks.another(e))
         else:
-            bar.canvas.hit(2, y - 4, width - 4, step - 4, lambda e=entry: bar.launch(e.id, e.command))
+            bar.canvas.hit(*area, lambda e=entry: bar.shell.launch(e.app))
     bar.round(ctx, c, tall - 74, "preferences-system-symbolic", lambda: bar.shell.panel("settings", "Look"))
     bar.round(ctx, c, tall - 38, "system-shutdown-symbolic", lambda: bar.shell.panel("quick"), c["accent"], 16)
 
@@ -373,17 +373,17 @@ class Phone(Gtk.Window):
         outer = self.canvas.hits
         for bare in (False, True):
             surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, self.w, self.h)
-            self.items, self.bare, self.canvas.hits = [], bare, []
+            self.items, self.bare, self.canvas.hits, self.canvas.rights = [], bare, [], []
             self.draw(cairo.Context(surface))
             surfaces.append(kept(self.canvas, surface))
-        self.drawing = (*surfaces, self.items, self.canvas.hits)
+        self.drawing = (*surfaces, self.items, self.canvas.hits, self.canvas.rights)
         self.canvas.hits = outer
 
     def show_drawing(self, ctx):
         if self.drawing is None:
             self.make_drawing()
-        whole, bare, items, hits = self.drawing
-        self.canvas.hits = list(hits)
+        whole, bare, items, hits, rights = self.drawing
+        self.canvas.hits, self.canvas.rights = list(hits), list(rights)
         if self.behind:
             corners(ctx, self.behind, self.top - self.y, self.w, self.h, 36)
         pressed = self.canvas.pressed if self.squishing < 1 else None
@@ -418,7 +418,7 @@ class Phone(Gtk.Window):
         and closing at once would let the button that asked for this pop-up open it all over again."""
         def check():
             # The window manager can also move the focus once while the panel is still arriving.
-            if (not self.leaving and self.shell.open_panel is self and not self.is_active()
+            if (not self.leaving and self.shell.open_panel is self and not self.is_active() and not self.shell.open_menu
                     and GLib.get_monotonic_time() - self.born > 500000):
                 self.shell.close_panel()
             return False
@@ -471,11 +471,14 @@ _installed = []
 
 
 def installed():
-    """The programs in the menu, read once and again only when something is installed or removed."""
+    """The programs in the menu, read once and again only when something is installed or removed.
+
+    A copy each time: the saved list is emptied when programs change, which happens now and then
+    while the app list is open, and must not empty what that list is showing."""
     if not _installed:
         found = [a for a in Gio.AppInfo.get_all() if a.should_show()]
         _installed.extend(sorted(found, key=lambda a: a.get_display_name().lower()))
-    return _installed
+    return list(_installed)
 
 
 _monitor = Gio.AppInfoMonitor.get()
@@ -502,12 +505,13 @@ def prepare(settings):
 class Apps(Phone):
     """Every installed program, with a search box; sums typed into it are worked out."""
     COLUMNS, ROWS = 4, 4
+    TOP, STEP = 108, 126  # where the rows start, and how far apart they are
 
     def __init__(self, shell):
         super().__init__(shell, 380, 640)
         self.all = installed()
         self.shown = self.all
-        self.page = 0
+        self.row, self.wheel = 0, 0.0  # the first row in view, and wheel movement not yet used
         self.entry = Gtk.Entry(placeholder_text="Search apps", has_frame=False)
         self.entry.get_style_context().add_class("sticker")
         self.entry.set_size_request(self.w - 100, 30)
@@ -523,44 +527,69 @@ class Apps(Phone):
     def search(self, entry):
         wanted = entry.get_text().strip().lower()
         self.shown = [a for a in self.all if wanted in a.get_display_name().lower() or wanted in (a.get_executable() or "").lower()]
-        self.page = 0
+        self.row = 0
         self.forget()
 
-    def pages(self):
-        return max(1, -(-len(self.shown) // (self.COLUMNS * self.ROWS)))
+    def last(self):
+        """The furthest the list can be scrolled, in rows."""
+        return max(0, -(-len(self.shown) // self.COLUMNS) - self.ROWS)
 
-    def turn(self, by):
-        self.page = (self.page + by) % self.pages()
-
-        def appear(t):
-            self.arrived = t
-            self.canvas.queue_draw()
-
-        self.drawing = None
-        anim.run(("appear", id(self)), 420, appear)
+    def to(self, row):
+        row = min(self.last(), max(0, row))
+        if row != self.row:
+            self.row = row
+            self.forget()
 
     def scroll(self, _widget, event):
-        down = event.direction == Gdk.ScrollDirection.DOWN or (event.direction == Gdk.ScrollDirection.SMOOTH and event.delta_y > 0)
-        up = event.direction == Gdk.ScrollDirection.UP or (event.direction == Gdk.ScrollDirection.SMOOTH and event.delta_y < 0)
-        if down or up:
-            self.turn(1 if down else -1)
+        if event.direction == Gdk.ScrollDirection.SMOOTH:
+            self.wheel += event.delta_y
+            rows = int(self.wheel)
+            self.wheel -= rows
+        else:
+            rows = {Gdk.ScrollDirection.DOWN: 1, Gdk.ScrollDirection.UP: -1}.get(event.direction, 0)
+        self.to(self.row + rows)
         return True
 
+    def key(self, widget, event):
+        steps = {Gdk.KEY_Down: 1, Gdk.KEY_Up: -1, Gdk.KEY_Page_Down: self.ROWS, Gdk.KEY_Page_Up: -self.ROWS}
+        if event.keyval in steps:
+            self.to(self.row + steps[event.keyval])
+            return True
+        return super().key(widget, event)
+
+    def scroll_bar(self, ctx, c):
+        x, y, height = self.w - 30, self.TOP, self.ROWS * self.STEP - 6
+        rows = self.last() + self.ROWS
+        thumb = max(44, height * self.ROWS / rows)
+        at = y + (height - thumb) * self.row / self.last()
+        rounded(ctx, x + 2, y, 8, height, 4)
+        source(ctx, c["ink"], 0.18)
+        ctx.fill()
+        rounded(ctx, x, at, 12, thumb, 6)
+        source(ctx, c["accent"])
+        ctx.fill_preserve()
+        source(ctx, c["ink"])
+        ctx.set_line_width(2)
+        ctx.stroke()
+
+        def pull(fraction):
+            # The middle of the thumb follows the pointer.
+            self.to(round((fraction * height - thumb / 2) / max(1, height - thumb) * self.last()))
+
+        self.canvas.hit(x - 8, y, 26, height, pull, drag="y")
+
     def launch(self, app):
-        try:
-            app.launch([], None)
-        except GLib.Error:
-            system.run("notify-send", "Could not open", app.get_display_name())
         self.shell.close_panel()
+        self.shell.launch(app)
 
     def draw(self, ctx):
         c = self.frame(ctx)
         sticker(ctx, c, 28, 48, self.w - 56, 42, "#ffffff" if self.settings["palette"] != "Night" else c["soft"], r=21)
         icon(ctx, "system-search-symbolic", 42, 61, 16, c["ink"])
-        per = self.COLUMNS * self.ROWS
-        cell = (self.w - 40) / self.COLUMNS
-        for i, app in enumerate(self.shown[self.page * per:(self.page + 1) * per]):
-            x, y = 20 + (i % self.COLUMNS) * cell, 108 + (i // self.COLUMNS) * 114
+        first = self.row * self.COLUMNS
+        cell = (self.w - 56) / self.COLUMNS
+        for i, app in enumerate(self.shown[first:first + self.COLUMNS * self.ROWS]):
+            x, y = 18 + (i % self.COLUMNS) * cell, self.TOP + (i // self.COLUMNS) * self.STEP
             if self.popping(ctx, x, y, cell, 96):
                 sticker(ctx, c, x + (cell - 62) / 2, y, 62, 62, r=18)
                 symbol = app.get_icon() or "application-x-executable"
@@ -568,17 +597,20 @@ class Apps(Phone):
                 text(ctx, x + cell / 2, y + 70, app.get_display_name(), 11, c["ink"], 800, "center", width=cell - 6)
             ctx.restore()
             self.canvas.hit(x, y, cell, 96, lambda a=app: self.launch(a))
+            self.canvas.right(x, y, cell, 96, lambda event, a=app: self.menu(a, event))
         if not self.shown:
             wanted = self.entry.get_text()
             text(ctx, self.w / 2, 200, "Nothing by that name", 16, c["ink"], 900, "center")
             self.chip(ctx, c, 70, 244, self.w - 140, 38, "Search the web", lambda: self.web(wanted), True)
-        if self.pages() > 1:
-            self.chip(ctx, c, 34, self.h - 62, 54, 32, "‹", lambda: self.turn(-1), size=16)
-            self.chip(ctx, c, self.w - 88, self.h - 62, 54, 32, "›", lambda: self.turn(1), size=16)
-            text(ctx, self.w / 2, self.h - 55, f"{self.page + 1} of {self.pages()}", 12, c["ink"], 900, "center")
+        if self.last():
+            self.scroll_bar(ctx, c)
+
+    def menu(self, app, event):
+        items = [(app.get_display_name(), None), None] + self.shell.app_items(app, "Open", self.shell.close_panel)
+        self.shell.menu(items, event)
 
     def web(self, words):
-        system.start(["firefox-esr", "--search", words])
+        system.start(["python3", str(Path(__file__).resolve().parent / "browser.py"), words])
         self.shell.close_panel()
 
 
@@ -829,6 +861,66 @@ class Preferences(Phone):
             for i, (day, name) in enumerate(((False, "12-hour"), (True, "24-hour"))):
                 self.chip(ctx, c, 52 + i * 112, 336, 102, 32, name, lambda d=day: self.settings.set("clock24", d),
                           self.settings["clock24"] == day)
+
+
+class Opening(Gtk.Window):
+    """Says that a program is on its way, until its window appears."""
+
+    def __init__(self, shell):
+        super().__init__(type=Gtk.WindowType.POPUP)
+        self.shell = shell
+        wide, tall = screen_size()
+        self.x, self.y, self.timer, self.app, self.late = (wide - 320) // 2, tall - 86, 0, None, False
+        self.set_default_size(320, 62)
+        self.move(self.x, self.y)
+        self.behind = None
+        self.canvas = Canvas(self.draw)
+        self.add(self.canvas)
+
+    def display(self, app):
+        self.app, self.late = app, False
+        if not self.get_visible():
+            self.realize()
+            self.behind = behind(self.canvas, self.x, self.y, 320, 62, 24)
+        self.show_all()
+        self.canvas.queue_draw()
+        self.wait(45)
+
+    def wait(self, seconds):
+        if self.timer:
+            GLib.source_remove(self.timer)
+        self.timer = GLib.timeout_add_seconds(seconds, self.overdue)
+
+    def overdue(self):
+        self.timer = 0
+        if not self.late:
+            self.late = True
+            self.canvas.queue_draw()
+            self.wait(8)
+        else:
+            self.away()
+        return False
+
+    def away(self):
+        if self.timer:
+            GLib.source_remove(self.timer)
+            self.timer = 0
+        self.hide()
+
+    def draw(self, ctx):
+        c = self.shell.settings.colours
+        if self.behind:
+            corners(ctx, self.behind, 0, 320, 62, 24)
+        rounded(ctx, 0, 0, 320, 62, 22)
+        source(ctx, c["bar"])
+        ctx.fill()
+        sticker(ctx, c, 5, 5, 310, 52, r=18, lift=0)
+        if self.app:
+            icon(ctx, self.app.get_icon() or "application-x-executable", 18, 15, 32)
+            name = self.app.get_display_name()
+            text(ctx, 62, 13, f"{name} has no window yet" if self.late else f"Opening {name}...", 13, c["ink"], 900, width=240)
+            text(ctx, 62, 33, "It may have failed to start" if self.late else "This can take a little while", 11, c["ink"], 700,
+                 width=240, alpha=0.7)
 
 
 class CardStyle(Phone):

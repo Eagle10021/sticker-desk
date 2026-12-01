@@ -37,7 +37,7 @@ PALETTES = {
 DEFAULTS = dict(
     palette="Wallpaper", seed=0, variant="Tonal", dark=False, motion="full", effects="hearts", wallpaper=str(SHARE / "wallpaper-estella.jpg"), name="", city="", picture="",
     widgets=dict(weather=True, calendar=True, palette=True, profile=True, clock=True, todo=True, note=True, picture=True, playing=True),
-    clock24=True, layout={}, styles={}, bars={}, bar_hide=True, stickers=None, todo=[], note="", volume=None, access="apps", zoom="quick", access_command="",
+    clock24=True, layout={}, styles={}, bars={}, bar_hide=True, pins=None, stickers=None, todo=[], note="", volume=None, access="apps", zoom="quick", access_command="",
 )
 
 
@@ -255,6 +255,7 @@ class Canvas(Gtk.DrawingArea):
         self.paint = paint
         self.hits = []
         self.middles, self.tips = [], []  # areas answering a middle click, and what areas are called
+        self.rights = []  # areas with a menu on the right button
         self.drag = None
         self.pressed = None
         self.missed = None
@@ -271,6 +272,10 @@ class Canvas(Gtk.DrawingArea):
 
     def middle(self, x, y, w, h, press):
         self.middles.append((x, y, w, h, press))
+
+    def right(self, x, y, w, h, press):
+        """press is given the event, for a menu to open at the pointer."""
+        self.rights.append((x, y, w, h, press))
 
     def tip(self, x, y, w, h, words):
         self.tips.append((x, y, w, h, words))
@@ -290,7 +295,7 @@ class Canvas(Gtk.DrawingArea):
         return box
 
     def _draw(self, _widget, ctx):
-        self.middles, self.tips = [], []
+        self.middles, self.tips, self.rights = [], [], []
         self.hits = []
         self.paint(ctx)
         return False
@@ -301,6 +306,11 @@ class Canvas(Gtk.DrawingArea):
     def _press(self, _widget, event):
         if event.type != Gdk.EventType.BUTTON_PRESS:
             return False
+        if event.button == 3:
+            for x, y, w, h, press in reversed(self.rights):
+                if x <= event.x <= x + w and y <= event.y <= y + h:
+                    press(event)
+                    return True
         if event.button == 3 and self.arrange:
             self.arrange.finish() if self.arrange.active else self.arrange.start()
             return True
@@ -319,8 +329,14 @@ class Canvas(Gtk.DrawingArea):
         for x, y, w, h, press, drag in reversed(self.hits):
             if x <= event.x <= x + w and y <= event.y <= y + h:
                 self.pressed = (x, y, w, h)
+                if drag == "y":
+                    # Dragged downwards, as a scroll bar is. Whoever is told redraws only if needed.
+                    self.pressed = None
+                    self.drag = (y, h, press, True)
+                    press((event.y - y) / h)
+                    return True
                 if drag:
-                    self.drag = (x, w, press)
+                    self.drag = (x, w, press, False)
                     press((event.x - x) / w)
                 else:
                     press()
@@ -344,9 +360,9 @@ class Canvas(Gtk.DrawingArea):
         if self.arrange and self.arrange.active:
             self.arrange.motion(event)
         elif self.drag:
-            x, w, press = self.drag
-            press(min(1, max(0, (event.x - x) / w)))
-            if self.changed:
+            start, size, press, down = self.drag
+            press(min(1, max(0, ((event.y if down else event.x) - start) / size)))
+            if self.changed and not down:
                 self.changed()
             self.queue_draw()
         return False

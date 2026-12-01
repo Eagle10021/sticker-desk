@@ -26,12 +26,19 @@ window, dialog, .background {{ background-color: {paper}; color: {ink}; }}
 headerbar, menubar, toolbar, notebook > header, statusbar, .sidebar, placessidebar list {{ background: {soft}; color: {ink}; }}
 menu, popover, .context-menu {{ background: {paper}; color: {ink}; border: 2px solid {ink}; }}
 menuitem:hover, row:selected, *:selected {{ background-color: {accent}; color: {ink}; }}
+/* GTK keeps a menu's entries inside its padding but not inside its border, which the highlight of an
+   entry would otherwise cover. */
+menu, .context-menu {{ padding: 5px; }}
+menu menuitem {{ padding: 6px 12px; border-radius: 8px; font-weight: bold; }}
+menu menuitem:disabled, menu menuitem:disabled label {{ color: alpha({ink}, 0.6); }}
+menu separator {{ background: alpha({ink}, 0.35); min-height: 2px; margin: 3px 8px; }}
 button {{ background: {paper}; color: {ink}; border: 2px solid {ink}; border-radius: 10px; box-shadow: 0 2px {ink}; text-shadow: none; }}
 button:hover {{ background: {soft}; }}
 button:active, button:checked {{ background: {accent}; box-shadow: none; }}
 headerbar button.titlebutton, toolbar button, notebook tab button {{ box-shadow: none; }}
 entry {{ border: 2px solid {ink}; border-radius: 10px; }}
-tooltip, tooltip.background {{ background: {paper}; border: 2px solid {ink}; border-radius: 10px; }}
+/* Square: nothing blends window edges here, so rounded ones show black at the corners. */
+tooltip, tooltip.background, tooltip decoration {{ background: {paper}; border: 2px solid {ink}; border-radius: 0; box-shadow: none; }}
 tooltip *, tooltip label {{ background: transparent; color: {ink}; text-shadow: none; font-weight: bold; }}
 """
     folder = Path(GLib.get_user_config_dir()) / "gtk-3.0"

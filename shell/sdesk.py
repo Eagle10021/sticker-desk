@@ -101,12 +101,15 @@ class Shell:
         self.bars = dict(left=self.bar, right=self.dock)
         self.watching = 0
         self.meter = panels.Meter(self)
+        self.opening = panels.Opening(self)
+        self.open_menu = None
         self.screen = None
         if gi_wnck:
             self.screen = Wnck.Screen.get_default()
             self.screen.connect("active-workspace-changed", lambda *_: self.bar.glide(self.workspace()[0]))
             self.screen.connect("active-workspace-changed", lambda *_: self.check_windows())
             self.screen.connect("window-opened", lambda _screen, window: self.follow(window))
+            self.screen.connect("window-opened", lambda _screen, window: self.arrived_window(window))
             self.screen.connect("window-closed", lambda *_: self.check_windows())
             self.screen.connect("showing-desktop-changed", lambda *_: self.check_windows())
             self.screen.connect("active-window-changed", lambda *_: self.check_windows())
@@ -261,6 +264,82 @@ class Shell:
         spaces = self.screen.get_workspaces()
         active = self.screen.get_active_workspace()
         return (active.get_number() if active else 0), max(1, len(spaces))
+
+    # Programs and menus.
+
+    def launch(self, app, action=None):
+        if app is None:
+            return
+        # Written down, so that a program that does not appear leaves a trace in the log.
+        print("launch", app.get_id(), action or "", flush=True)
+        try:
+            if action:
+                app.launch_action(action, None)
+            else:
+                app.launch([], None)
+        except GLib.Error as error:
+            print("launch failed:", error.message, flush=True)
+            system.run("notify-send", "Could not open " + app.get_display_name(), error.message[:200])
+            return
+        if not action:
+            self.dock.bounce(app.get_id())
+            self.awaited = app
+
+            def note():
+                # Shown once the app list has left, and only if no window has appeared meanwhile.
+                if self.awaited is app:
+                    self.opening.display(app)
+                return False
+
+            GLib.timeout_add(260, note)
+
+    def arrived_window(self, window):
+        if window.get_window_type() in (Wnck.WindowType.NORMAL, Wnck.WindowType.DIALOG) and window.get_pid() != os.getpid():
+            self.awaited = None
+            self.opening.away()
+
+    def app_items(self, app, open_name, before=None):
+        """The menu entries every program has: open it, its own actions, and pinning."""
+        def then(run):
+            def go():
+                if before:
+                    before()
+                run()
+            return go
+
+        items = [(open_name, then(lambda: self.launch(app)))]
+        for action in app.list_actions():
+            items.append((app.get_action_name(action), then(lambda a=action: self.launch(app, a))))
+        items.append(None)
+        pinned = self.tasks.is_pinned(app)
+        items.append(("Unpin from taskbar" if pinned else "Pin to taskbar", lambda: self.tasks.pin(app, not pinned)))
+        return items
+
+    def menu(self, items, event):
+        """A menu at the pointer; None draws a line, and an entry without an action is a heading."""
+        menu = Gtk.Menu()
+        for item in items:
+            if item is None:
+                menu.append(Gtk.SeparatorMenuItem())
+                continue
+            label, run = item
+            entry = Gtk.MenuItem(label=label)
+            if run is None:
+                entry.set_sensitive(False)
+            else:
+                entry.connect("activate", lambda _entry, run=run: run())
+            menu.append(entry)
+
+        def closed(_menu):
+            self.open_menu = None
+            if self.open_panel:
+                self.open_panel.born = GLib.get_monotonic_time()
+                self.open_panel.present()
+
+        menu.connect("deactivate", closed)
+        menu.show_all()
+        self.open_menu = menu
+        menu.popup_at_pointer(event)
 
     def go(self, number):
         if self.screen:

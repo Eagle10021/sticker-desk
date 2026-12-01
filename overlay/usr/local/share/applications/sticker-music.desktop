@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sticker Music
+Comment=Music from a Navidrome or Subsonic server
+Exec=python3 /usr/local/share/sticker-desk/music.py
+Icon=multimedia-audio-player
+Categories=AudioVideo;Audio;Player;
+StartupWMClass=sticker-music

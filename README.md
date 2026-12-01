@@ -101,9 +101,38 @@ charm. "Stickers" adds die-cut shapes or a picture, each sized and turned with o
 
 The to-do list, note and picture take any shape; the others grow in proportion, from 65% to 180%.
 
+## Browser
+
+**Sticker Browser** is a small browser on WebKitGTK, with tabs, saved pages, find, downloads, a short
+list of blocked advertising hosts and WebKit's sandbox. It has two profiles, each with its own cookies
+and saved pages: **Direct**, and **Home server**, whose search engine (a SearXNG of your own, say) and
+proxy are set from the button at the right of the toolbar. It draws in software, as the 855GM needs.
+
+Measured on the R51's own screen, with the WebKit browser Vimb standing in for the same engine:
+
+| | Firefox ESR | Vimb (WebKit) | NetSurf |
+| --- | --- | --- | --- |
+| Window opens | 17-21 s | 5-6 s | 1-2 s |
+| Page title shows | 24-33 s | 6-10 s | 4-9 s |
+| Memory used | 345-435 MB | 90-160 MB | 17-48 MB |
+| Scrolling test | 9 frames/s | 23 frames/s | no scripts |
+| 360p video, of 30 frames/s | 29 | 26 | no video |
+
+NetSurf draws today's pages badly. Firefox stays installed for the pages that need it.
+
+## Music
+
+**Sticker Music** is a small player for a Navidrome or other Subsonic server: albums, artists,
+playlists, search and a queue, in the desktop's colours, with the sound played by mpv. It asks for the
+server and the password on first start and keeps only the salted token, in
+`~/.config/sticker-music/server.json`. The desktop's "playing" card shows and controls it.
+
 ## Side bars
 
 The right bar is also the taskbar. Pinned programs come first, then anything else with a window.
+The app list scrolls with the wheel, the arrow keys or its scroll bar.
+A right click there, or on a program in the app list, opens a menu: its windows and actions, pinning
+and the order of the pins. A note shows while a program starts.
 Marks beside an icon count its windows; the open one is tinted. A click brings a program forward,
 steps through its windows or puts it away; a middle click starts it again; pointing at an icon shows
 its title.

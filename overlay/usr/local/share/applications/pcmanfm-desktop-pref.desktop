@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Desktop Preferences
+NoDisplay=true
+# Settings for a file manager desktop that is not used here, so the entry would do nothing.
