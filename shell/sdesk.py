@@ -27,6 +27,8 @@ except (ValueError, ImportError):
 
 import anim  # noqa: E402
 import desktop  # noqa: E402
+import devices  # noqa: E402
+import hardware  # noqa: E402
 import panels  # noqa: E402
 import system  # noqa: E402
 import tasks  # noqa: E402
@@ -122,6 +124,21 @@ class Shell:
         self.listen()
         GLib.timeout_add_seconds(20, self.refresh_status)
         GLib.timeout_add_seconds(4, panels.prepare, self.settings)
+        # The chosen pointer, keyboard and screen settings, now and for anything plugged in later.
+        self.plugged = 0
+        GLib.idle_add(self.equip)
+        seat = Gdk.Display.get_default().get_default_seat()
+        seat.connect("device-added", lambda *_: self.arrived_device())
+
+    def equip(self):
+        self.plugged = 0
+        devices.apply_all(self.settings.get("hardware", {}))
+        return False
+
+    def arrived_device(self):
+        if self.plugged:
+            GLib.source_remove(self.plugged)
+        self.plugged = GLib.timeout_add(1500, self.equip)
 
     def take_amp(self):
         """Holds the ThinkPad's amplifier at full, so that the volume is set in one place, finely."""
@@ -272,6 +289,9 @@ class Shell:
     def launch(self, app, action=None):
         if app is None:
             return
+        if app.get_id() == "sticker-hardware.desktop":
+            self.panel("hardware")  # part of the desktop itself, so no window of its own appears
+            return
         # Written down, so that a program that does not appear leaves a trace in the log.
         print("launch", app.get_id(), action or "", flush=True)
         try:
@@ -370,6 +390,8 @@ class Shell:
         self.close_panel(at_once=True)
         if name == "style":
             made = panels.CardStyle(self, tab)
+        elif name == "hardware":
+            made = hardware.Hardware(self, tab or "cursor")
         else:
             made = dict(apps=panels.Apps, quick=panels.Quick)[name](self) if name != "settings" else panels.Preferences(self, tab or "Look")
         self.open_panel, self.open_name = made, name
@@ -409,6 +431,8 @@ class Shell:
                 self.close_panel()
             else:
                 self.panel("settings", "Look")
+        elif name == "hardware":
+            self.panel("hardware")
         elif name == "browser":
             system.start("firefox-esr")
         elif name == "terminal":
@@ -420,7 +444,7 @@ class Shell:
 
     def command(self, words):
         """Requests from key bindings."""
-        if words[:1] in (["apps"], ["quick"], ["settings"]):
+        if words[:1] in (["apps"], ["quick"], ["settings"], ["hardware"]):
             self.action(words[0])
         elif words[:1] in (["access"], ["zoom"]):
             self.action(self.settings[words[0]])

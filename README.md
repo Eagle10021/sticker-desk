@@ -92,6 +92,16 @@ seconds, with Windows XP as the other choice. Before restarting, set a password 
 `sudo chroot /mnt/sticker passwd eagle`. Windows checks its disk once on its first start after the
 resize.
 
+## Hardware settings
+
+Settings has a **Hardware** page (also in the app list): cursor picture, size and click timing;
+TouchPad, TrackPoint and mouse speed, acceleration, scroll direction and taps; keyboard layout and
+key repeat; screen, sound and the laptop's readings. Choices are applied again at each start and
+when a device is plugged in. Pointers are set through `xinput`; the TrackPoint's sensitivity and the
+ThinkLight need the udev rule in `overlay/etc/udev/rules.d/`.
+
+A program that needs the administrator password asks in a window (lxpolkit).
+
 ## See it from another computer
 
     tools/view.sh eagle@ADDRESS      # needs TigerVNC's vncviewer on the viewing computer

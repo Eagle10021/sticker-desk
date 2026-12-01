@@ -37,7 +37,7 @@ PALETTES = {
 DEFAULTS = dict(
     palette="Wallpaper", seed=0, variant="Tonal", dark=False, motion="full", effects="hearts", wallpaper=str(SHARE / "wallpaper-estella.jpg"), name="", city="", picture="",
     widgets=dict(weather=True, calendar=True, palette=True, profile=True, clock=True, todo=True, note=True, picture=True, playing=True),
-    clock24=True, layout={}, styles={}, bars={}, bar_hide=True, pins=None, stickers=None, todo=[], note="", volume=None, access="apps", zoom="quick", access_command="",
+    clock24=True, layout={}, styles={}, bars={}, bar_hide=True, pins=None, stickers=None, todo=[], note="", volume=None, access="apps", zoom="quick", access_command="", hardware={},
 )
 
 

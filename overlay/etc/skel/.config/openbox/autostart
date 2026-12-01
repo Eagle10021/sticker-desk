@@ -1,3 +1,4 @@
 xset s 600 600 dpms 900 900 900 &
 (sleep 1; dunst) &
+lxpolkit &  # asks for the password in a window when a program needs it
 /usr/local/share/sticker-desk/sdesk.py > "$HOME/.sticker-desk.log" 2>&1 &

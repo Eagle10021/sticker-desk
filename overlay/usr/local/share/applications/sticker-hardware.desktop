@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Hardware settings
+Comment=Cursor, TouchPad, TrackPoint, keyboard, screen and sound
+Exec=sdeskctl hardware
+Icon=preferences-desktop-peripherals
+Categories=Settings;HardwareSettings;

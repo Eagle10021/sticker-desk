@@ -773,6 +773,7 @@ class Preferences(Phone):
         c = self.frame(ctx, 0.9)
         for i, tab in enumerate(self.TABS):
             self.chip(ctx, c, 36 + i * 112, 48, 102, 34, tab, lambda t=tab: self.choose(t), tab == self.tab, size=13)
+        self.chip(ctx, c, 36 + len(self.TABS) * 112, 48, 102, 34, "Hardware", lambda: self.shell.panel("hardware"), size=13)
         self.chip(ctx, c, self.w - 78, 48, 42, 34, "✕", self.shell.close_panel, size=13)
         sticker(ctx, c, 30, 102, self.w - 60, self.h - 130, r=18)
 

@@ -18,8 +18,8 @@ ln -sf "/usr/share/zoneinfo/${zone:-Etc/UTC}" "$R/etc/localtime"
 # Windows XP keeps the hardware clock in local time; both systems on the laptop must agree.
 printf '0.0 0 0.0\n0\nLOCAL\n' > "$R/etc/adjtime"
 # One user, without a password until one is set on the machine itself.
-for g in sudo audio video plugdev netdev input; do chroot "$R" getent group "$g" >/dev/null || chroot "$R" groupadd -r "$g"; done
-chroot "$R" useradd -m -s /bin/bash -G sudo,audio,video,plugdev,netdev,input eagle
+for g in sudo audio video plugdev netdev input dialout; do chroot "$R" getent group "$g" >/dev/null || chroot "$R" groupadd -r "$g"; done
+chroot "$R" useradd -m -s /bin/bash -G sudo,audio,video,plugdev,netdev,input,dialout eagle
 # The pictures, where a person would look for them.
 install -d "$R/home/eagle/Pictures/Anime/pfp"
 for name in Estella Rossi Phrolova Shorekeeper Miku Teto; do

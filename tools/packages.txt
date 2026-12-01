@@ -4,6 +4,7 @@ openssh-server network-manager wpasupplicant iw rfkill ca-certificates curl loca
 systemd-timesyncd systemd-zram-generator e2fsprogs ntfs-3g
 # Display, sound
 xserver-xorg-core xserver-xorg-input-libinput xserver-xorg-video-intel xserver-xorg-video-vesa xserver-xorg-video-fbdev xserver-xorg-legacy
+lxpolkit xinput x11-xkb-utils dmz-cursor-theme xcursor-themes
 xinit x11-xserver-utils x11-utils xdotool xclip openbox alsa-utils x11vnc
 # Desktop
 python3 python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-wnck-3.0 librsvg2-common
