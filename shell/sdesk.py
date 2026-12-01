@@ -190,6 +190,7 @@ class Shell:
         entry.sticker {{ background: transparent; border: none; box-shadow: none; color: {c['ink']};
             font-family: Nunito; font-weight: 800; font-size: 13px; padding: 0 4px; min-height: 0; }}
         textview.note, textview.note text {{ background: {c['warm']}; color: {c['ink']}; font-family: Nunito; font-weight: 800; font-size: 13px; }}
+        .bare, .bare.background {{ background: transparent; }}
         entry.sticker.floating {{ background: {c['soft']}; border: 2px solid {c['ink']}; border-radius: 10px; }}
         """
         provider = Gtk.CssProvider()

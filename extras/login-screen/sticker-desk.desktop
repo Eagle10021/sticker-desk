@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Sticker Desk
+Comment=The sticker desktop
+Exec=/usr/local/bin/sticker-session
+Type=Application

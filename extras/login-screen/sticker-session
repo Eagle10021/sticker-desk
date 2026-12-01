@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts the desktop from the login screen the way .xinitrc does from the console.
+export XCURSOR_PATH="$HOME/.icons:$HOME/.local/share/icons:/usr/share/icons:/usr/share/pixmaps"
+[ -r "$HOME/.Xresources" ] && xrdb -merge "$HOME/.Xresources"
+exec openbox-session

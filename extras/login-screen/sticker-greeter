@@ -1,0 +1,241 @@
+#!/usr/bin/python3
+"""The login screen: a frosted panel over the wallpaper with a large clock, the way the Shorekeeper
+laptop's astronaut theme lays it out, but with a still picture. Runs as LightDM's greeter.
+
+Colours come from /etc/sticker-greeter.json (written from the desktop's settings), the picture from
+/usr/share/backgrounds/sticker-desk-login.jpg."""
+import datetime as dt
+import json
+import sys
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
+gi.require_version("LightDM", "1")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, LightDM  # noqa: E402
+from PIL import Image, ImageDraw, ImageFilter  # noqa: E402
+
+PICTURE = "/usr/share/backgrounds/sticker-desk-login.jpg"
+PALETTE = dict(paper="#fff5f8", ink="#3a2146", accent="#f7b9d3", soft="#e4d3f5", warm="#fddde6", bar="#33203f")
+HEADER = "Where to today?"
+LIGHT = "#fdeef6"
+PANEL_WIDTH, PANEL_GAP = 410, 56
+
+
+def colours():
+    try:
+        with open("/etc/sticker-greeter.json") as file:
+            return {**PALETTE, **json.load(file)}
+    except (OSError, ValueError):
+        return PALETTE
+
+
+def rgb(code):
+    return tuple(int(code[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def to_pixbuf(image):
+    image = image.convert("RGBA")
+    return GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(image.tobytes()), GdkPixbuf.Colorspace.RGB, True, 8,
+                                           image.width, image.height, image.width * 4)
+
+
+def scene(width, height, c):
+    """The wallpaper, and the frosted panel cut out of it: blurred, tinted, with soft round corners."""
+    wall = Image.open(PICTURE).convert("RGB")
+    scale = max(width / wall.width, height / wall.height)
+    wall = wall.resize((round(wall.width * scale), round(wall.height * scale)), Image.BILINEAR)
+    left, top = (wall.width - width) // 2, (wall.height - height) // 4
+    wall = wall.crop((left, top, left + width, top + height))
+    box = (PANEL_GAP, 30, PANEL_GAP + PANEL_WIDTH, height - 30)
+    glass = wall.crop(box).filter(ImageFilter.GaussianBlur(14)).convert("RGBA")
+    tint = Image.new("RGBA", glass.size, rgb(c["bar"]) + (150,))
+    glass = Image.alpha_composite(glass, tint)
+    mask = Image.new("L", (glass.width * 3, glass.height * 3), 0)  # drawn large, shrunk: smooth corners
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, mask.width - 1, mask.height - 1), radius=34 * 3, fill=255)
+    mask = mask.resize(glass.size, Image.LANCZOS)
+    rim = Image.new("RGBA", glass.size, (255, 255, 255, 0))
+    ImageDraw.Draw(rim).rounded_rectangle((0, 0, glass.width - 1, glass.height - 1), radius=34, outline=(255, 255, 255, 70), width=2)
+    glass = Image.alpha_composite(glass, rim)
+    glass.putalpha(mask)
+    wall.paste(glass, box[:2], glass)
+    return to_pixbuf(wall), box
+
+
+class Login(Gtk.Window):
+    def __init__(self):
+        super().__init__()
+        self.c = colours()
+        screen = Gdk.Screen.get_default()
+        self.w, self.h = screen.get_width(), screen.get_height()
+        self.set_decorated(False)
+        self.set_default_size(self.w, self.h)
+        self.move(0, 0)
+        self.picture, box = scene(self.w, self.h, self.c)
+        self.left, self.top, self.panel_w = box[0], box[1], PANEL_WIDTH
+        self.styles()
+
+        self.greeter = LightDM.Greeter()
+        try:
+            self.greeter.connect_to_daemon_sync()
+        except GLib.Error as error:
+            print("No contact with LightDM:", error.message, file=sys.stderr)
+            sys.exit(1)
+        self.greeter.connect("show-prompt", self.prompt)
+        self.greeter.connect("show-message", lambda _g, text, _kind: self.warn(text))
+        self.greeter.connect("authentication-complete", self.finished)
+
+        overlay = Gtk.Overlay()
+        self.add(overlay)
+        self.canvas = Gtk.DrawingArea()
+        self.canvas.connect("draw", lambda _w, ctx: (Gdk.cairo_set_source_pixbuf(ctx, self.picture, 0, 0), ctx.paint()))
+        overlay.add(self.canvas)
+        self.fixed = Gtk.Fixed()
+        overlay.add_overlay(self.fixed)
+
+        inner = 36
+        x, wide = self.left + inner, self.panel_w - 2 * inner
+        self.put(self.label(HEADER, "header", Gtk.Align.CENTER), x, self.top + 44, wide)
+        self.clock = self.label("", "clock", Gtk.Align.CENTER)
+        self.put(self.clock, x, self.top + 76, wide)
+        self.date = self.label("", "date", Gtk.Align.CENTER)
+        self.put(self.date, x, self.top + 184, wide)
+
+        users = LightDM.UserList.get_instance().get_users()
+        self.user = Gtk.Entry(text=(users[0].get_name() if users else ""), placeholder_text="User name", xalign=0.5)
+        self.user.set_icon_from_icon_name(Gtk.EntryIconPosition.PRIMARY, "avatar-default-symbolic")
+        self.user.get_style_context().add_class("pill")
+        self.put(self.user, x, self.top + 330, wide)
+        self.password = Gtk.Entry(visibility=False, placeholder_text="Password", xalign=0.5)
+        self.password.set_icon_from_icon_name(Gtk.EntryIconPosition.PRIMARY, "dialog-password-symbolic")
+        self.password.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, "view-reveal-symbolic")
+        self.password.connect("icon-press", lambda e, *_: e.set_visibility(not e.get_visibility()))
+        self.password.connect("activate", self.log_in)
+        self.password.get_style_context().add_class("pill")
+        self.put(self.password, x, self.top + 386, wide)
+        button = Gtk.Button(label="Login")
+        button.get_style_context().add_class("login")
+        button.connect("clicked", self.log_in)
+        self.put(button, x, self.top + 448, wide)
+        self.message = self.label("", "warning", Gtk.Align.CENTER)
+        self.put(self.message, x, self.top + 504, wide)
+
+        powers = [("system-shutdown-symbolic", "Shut down", LightDM.shutdown), ("system-reboot-symbolic", "Restart", LightDM.restart)]
+        if LightDM.get_can_suspend():
+            powers.append(("weather-clear-night-symbolic", "Sleep", LightDM.suspend))
+        step = wide / len(powers)
+        for i, (name, words, action) in enumerate(powers):
+            cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            round_button = Gtk.Button(image=Gtk.Image.new_from_icon_name(name, Gtk.IconSize.LARGE_TOOLBAR), halign=Gtk.Align.CENTER)
+            round_button.get_style_context().add_class("system")
+            round_button.connect("clicked", lambda _b, a=action: self.power(a))
+            cell.pack_start(round_button, False, False, 0)
+            cell.pack_start(self.label(words, "small", Gtk.Align.CENTER), False, False, 0)
+            self.put(cell, x + i * step, self.top + self.panel_h() - 150, step)
+        self.put(self.label("Session: " + self.session_name(), "small", Gtk.Align.CENTER), x, self.top + self.panel_h() - 56, wide)
+
+        self.tick()
+        GLib.timeout_add_seconds(1, self.tick)
+        self.show_all()
+        self.get_window().set_cursor(Gdk.Cursor.new_from_name(Gdk.Display.get_default(), "left_ptr"))
+        self.present()
+        self.get_window().focus(Gdk.CURRENT_TIME)
+        self.user.select_region(0, 0)
+        self.password.grab_focus()
+
+    def panel_h(self):
+        return self.h - 60
+
+    def session_name(self):
+        return {"sticker-desk": "Sticker Desk"}.get(self.session(), self.session())
+
+    def session(self):
+        return self.greeter.get_default_session_hint() or "sticker-desk"
+
+    def label(self, words, kind, align):
+        label = Gtk.Label(label=words, halign=align)
+        label.get_style_context().add_class(kind)
+        return label
+
+    def put(self, widget, x, y, width):
+        widget.set_size_request(int(width), -1)
+        self.fixed.put(widget, int(x), int(y))
+
+    def styles(self):
+        c = self.c
+        css = f"""
+        window {{ background: {c['bar']}; }}
+        label {{ color: {LIGHT}; font-family: Nunito; }}
+        .header {{ font-size: 17px; font-weight: 800; color: {c['accent']}; }}
+        .clock {{ font-size: 86px; font-weight: 900; }}
+        .date {{ font-size: 24px; font-weight: 800; }}
+        .small {{ font-size: 13px; font-weight: 700; }}
+        .warning {{ font-size: 14px; font-weight: 800; color: {c['accent']}; }}
+        entry.pill {{ background: rgba(255, 255, 255, 0.16); color: {LIGHT}; caret-color: {LIGHT}; border: 2px solid rgba(255, 255, 255, 0.34);
+            border-radius: 24px; padding: 8px 16px; min-height: 26px; font-family: Nunito; font-size: 15px; font-weight: 800; box-shadow: none; }}
+        entry.pill:focus {{ border-color: {c['accent']}; background: rgba(255, 255, 255, 0.24); }}
+        button.system label {{ color: inherit; }}
+        entry.pill image {{ color: {c['accent']}; }}
+        entry.pill selection {{ background: {c['accent']}; color: {c['ink']}; }}
+        button.login {{ background: {c['accent']}; color: {c['ink']}; border: 2px solid {c['ink']}; border-radius: 24px; padding: 9px;
+            font-family: Nunito; font-size: 16px; font-weight: 900; box-shadow: 0 3px {c['ink']}; text-shadow: none; }}
+        button.login label {{ color: {c['ink']}; }}
+        button.login:hover {{ background: {c['soft']}; }}
+        button.login:active {{ box-shadow: none; }}
+        button.system {{ background: rgba(255, 255, 255, 0.12); color: {LIGHT}; border: 2px solid rgba(255, 255, 255, 0.55);
+            border-radius: 26px; min-width: 46px; min-height: 46px; padding: 0; box-shadow: none; text-shadow: none; }}
+        button.system:hover {{ background: {c['accent']}; color: {c['ink']}; border-color: {c['accent']}; }}
+        """
+        provider = Gtk.CssProvider()
+        provider.load_from_data(css.encode())
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+
+    def tick(self):
+        now = dt.datetime.now()
+        self.clock.set_text(f"{now.hour % 12 or 12}:{now.minute:02d}")
+        self.date.set_text(now.strftime("%A %-d %B"))
+        return True
+
+    def warn(self, words):
+        self.message.set_text(words)
+
+    def power(self, action):
+        try:
+            action()
+        except GLib.Error as error:
+            self.warn(error.message[:60])
+
+    # Signing in.
+
+    def log_in(self, *_):
+        name = self.user.get_text().strip()
+        if not name:
+            self.warn("Type a user name.")
+            return
+        self.warn("")
+        if self.greeter.get_in_authentication():
+            self.greeter.cancel_authentication()
+        self.waiting = True
+        self.greeter.authenticate(name)
+
+    def prompt(self, _greeter, text, kind):
+        if kind == LightDM.PromptType.SECRET:
+            self.greeter.respond(self.password.get_text())
+        else:
+            self.greeter.respond(self.user.get_text().strip())
+
+    def finished(self, greeter):
+        if greeter.get_is_authenticated():
+            if not greeter.start_session_sync(self.session()):
+                self.warn("The desktop could not start.")
+            return
+        self.warn("That did not work. Try again.")
+        self.password.set_text("")
+        self.password.grab_focus()
+
+
+if __name__ == "__main__":
+    Login().connect("destroy", Gtk.main_quit)
+    Gtk.main()

@@ -1,0 +1,12 @@
+[Unit]
+Description=Let go of network shares before sleeping
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/sticker-sleep-prepare
+
+[Install]
+WantedBy=sleep.target

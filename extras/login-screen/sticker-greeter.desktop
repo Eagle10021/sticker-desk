@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Sticker greeter
+Comment=The login screen of Sticker Desk
+Exec=/usr/local/bin/sticker-greeter
+Type=Application
+X-Ubuntu-Gettext-Domain=lightdm

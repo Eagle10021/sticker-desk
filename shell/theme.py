@@ -76,7 +76,7 @@ def write(c):
         (folder / f"{name}.xbm").write_text(xbm(rows))
     ink, paper, accent, soft = c["ink"], c["paper"], c["accent"], c["soft"]
     lines = {
-        "border.width": 3, "border.color": ink, "padding.width": 9, "padding.height": 6,
+        "border.width": 4, "border.color": ink, "padding.width": 9, "padding.height": 6,
         "window.client.padding.width": 0, "window.handle.width": 0, "window.label.text.justify": "center",
         "window.active.title.bg": "flat solid", "window.active.title.bg.color": accent,
         "window.inactive.title.bg": "flat solid", "window.inactive.title.bg.color": soft,

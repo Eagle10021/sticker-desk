@@ -1,0 +1,7 @@
+#!/bin/sh
+# Lets go of network shares just before the laptop sleeps. By then the Wi-Fi is already off, and a
+# share still in use could keep the system from ever reaching sleep.
+for share in $(findmnt -rn -t cifs,nfs,nfs4 -o TARGET); do
+    timeout 10 umount -f -l "$share" 2>/dev/null || true
+done
+exit 0

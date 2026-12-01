@@ -1,0 +1,30 @@
+#!/usr/bin/python3
+"""Prints GTK style rules for the login screen in the desktop's current colours.
+Run as the desktop's user: the colours are in that user's settings."""
+import sys
+sys.path.insert(0, "/usr/local/share/sticker-desk")
+import look  # noqa: E402
+import theme  # noqa: E402
+
+c = look.Settings().colours
+if "--json" in sys.argv:
+    import json
+    print(json.dumps(c))
+    sys.exit(0)
+print(f"""
+#panel_window {{ background: {c['bar']}; color: #fdeef6; font-weight: bold; }}
+#panel_window label, #panel_window image, #panel_window menubar, #panel_window menuitem {{ color: #fdeef6; background: transparent; }}
+#login_window, #shutdown_dialog, #restart_dialog, #sleep_dialog {{
+    background: {c['paper']}; color: {c['ink']}; border: 3px solid {c['ink']}; border-radius: 22px; }}
+#content_frame {{ padding: 22px 26px; }}
+#login_window label {{ color: {c['ink']}; font-weight: bold; }}
+#login_window entry, #login_window combobox button {{
+    background: #ffffff; color: {c['ink']}; border: 2px solid {c['ink']}; border-radius: 10px; font-weight: bold; }}
+#login_window button {{
+    background: {c['accent']}; color: {c['ink']}; border: 2px solid {c['ink']}; border-radius: 10px;
+    box-shadow: 0 2px {c['ink']}; padding: 6px 16px; font-weight: bold; text-shadow: none; }}
+#login_window button:active {{ box-shadow: none; }}
+#user_image_border {{ border: 3px solid {c['ink']}; border-radius: 40px; background: {c['soft']}; }}
+menu, menu menuitem {{ background: {c['paper']}; color: {c['ink']}; }}
+menu menuitem:hover {{ background: {c['accent']}; }}
+""")

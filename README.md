@@ -114,6 +114,27 @@ Thunar, set up on the first start (`sticker-files-setup`) to look and work much 
 a side bar of places and devices, pink folders, a path that can be typed into, tabs (Ctrl+T), a split
 view (the toolbar button or F3) and no menu bar. Dolphin itself would bring some 180 packages.
 
+## Round corners
+
+Without a compositor a window can only be cut to a hard-edged shape. picom's XRender backend needs
+no 3D and runs on the 855GM's 2D acceleration (about 2% of the processor while the desktop moves), so
+it runs all the time. The bars and pop-ups then draw their own corners with soft edges; programs'
+windows are rounded by picom (`~/.config/picom/picom.conf`, radius 8, with a 4 pixel frame, since a
+thinner frame is eaten away at the corners). Without picom the older shapes are used.
+
+## Login screen, sleep and drives
+
+Three optional fixes in `extras/`, each with an `install.sh` to run with `sudo` from its folder:
+
+- `login-screen/` replaces signing in by itself with LightDM and its GTK greeter, dressed in the
+  desktop's colours and wallpaper. Run `sticker-greeter-style > greeter.css` first, as the desktop's
+  user. Without the greeter, the first console still starts the desktop after a manual login.
+- `sleep-fix/` lets go of network shares just before sleeping (by then the Wi-Fi is already off, and a
+  mounted share can stop the laptop from ever reaching sleep) and makes the kernel log how far each
+  sleep gets.
+- `drives/` hides the floppy drive that the BIOS reports but the R51 does not have, and lists the DVD
+  drive in the file manager even without a disc.
+
 ## Windows cursor packs
 
 [CursorPort Lite](https://github.com/Eagle10021/Custom-Cursors-Linux/tree/main/lite) (`sudo apt

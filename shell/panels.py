@@ -18,9 +18,34 @@ def screen_size():
     return screen.get_width(), screen.get_height()
 
 
-# Window shapes cannot have soft edges without a compositor, which this graphics chip cannot afford.
-# So the windows stay rectangular, and their rounded corners are blended over a copy of what lies
-# behind them.
+def see_through(window):
+    """Gives a window an alpha channel, if a compositor is running, so that it can draw its own round
+    corners with soft, anti-aliased edges. Returns whether it did.
+
+    Without a compositor a window can only be cut to a shape with hard edges, or stay rectangular with
+    its rounded corners blended over a copy of what lies behind (below). The R51's graphics chip has no
+    3D, but the compositor needs none: picom's XRender backend runs on the chip's 2D acceleration."""
+    screen = window.get_screen()
+    visual = screen.get_rgba_visual()
+    if visual is None or not screen.is_composited():
+        return False
+    window.set_visual(visual)
+    window.set_app_paintable(True)
+    window.get_style_context().add_class("bare")
+    return True
+
+
+def clear(ctx):
+    """Empties a see-through window's drawing, so that only what is then painted shows."""
+    ctx.save()
+    ctx.set_operator(cairo.OPERATOR_SOURCE)
+    ctx.set_source_rgba(0, 0, 0, 0)
+    ctx.paint()
+    ctx.restore()
+
+
+# Without a compositor the windows stay rectangular, and their rounded corners are blended over a
+# copy of what lies behind them.
 def behind(widget, x, top, width, height, corner):
     """The two columns of the screen that a rounded window's corners will pass over."""
     root = Gdk.get_default_root_window()
@@ -61,6 +86,7 @@ class Strip(Gtk.Window):
         self.usual = BAR_USUAL[side]
         self.set_type_hint(Gdk.WindowTypeHint.DOCK)
         self.set_decorated(False)
+        self.alpha = see_through(self)
         self.size = (self.usual, 100)  # as the contents see it, before scaling
         self.x = 0
         self.tucked, self.peeking = False, False
@@ -71,9 +97,12 @@ class Strip(Gtk.Window):
         self.canvas.set_has_tooltip(True)
         self.canvas.connect("query-tooltip", self.canvas.describe)
         self.add(self.canvas)
+        self.shaped = None
+        self.connect("size-allocate", lambda *_: self.shape())
         self.fit()
         self.show_all()
         self.reserve()
+        self.shape()
 
     def width(self):
         return max(BAR_WIDTHS[0], min(BAR_WIDTHS[1], self.shell.settings["bars"].get(self.side, self.usual)))
@@ -93,6 +122,34 @@ class Strip(Gtk.Window):
         self.x = self.away() if self.tucked and not self.peeking else self.home()
         self.move(self.x, 8)
         self.canvas.queue_draw()
+
+    def shape(self):
+        """Cuts the window to the bar's rounded ends. Without this the corners, which are painted as a
+        copy of the wallpaper, show as square patches wherever a window lies beneath the bar. The cut is
+        a pixel inside the soft edge, so no light fringe is left; the ends are a little less smooth."""
+        if not self.get_realized() or self.alpha:
+            return
+        width, tall = self.width(), self.get_allocated_height()
+        if self.shaped == (width, tall) or tall < width:
+            return
+        self.shaped = (width, tall)
+        radius = width / 2
+        region = cairo.Region()
+        for y in range(tall):
+            if y < radius:
+                beyond = radius - (y + 0.5)
+            elif y >= tall - radius:
+                beyond = (y + 0.5) - (tall - radius)
+            else:
+                beyond = 0
+            if beyond > 0:
+                half = math.sqrt(max(0.0, radius * radius - beyond * beyond))
+                left, right = math.ceil(radius - half + 0.6), math.floor(radius + half - 0.6)
+            else:
+                left, right = 0, width
+            if right > left:
+                region.union(cairo.RectangleInt(left, y, right - left, 1))
+        self.shape_combine_region(region)
 
     def reserve(self):
         """Tells the window manager how much room to keep free for this bar."""
@@ -128,7 +185,7 @@ class Strip(Gtk.Window):
         """Shows a hidden bar over the window for a while, without moving the window."""
         if self.tucked and shown != self.peeking:
             self.peeking = shown
-            if shown:
+            if shown and not self.alpha:
                 width, tall = self.width(), screen_size()[1] - 16
                 self.over = behind(self.canvas, self.home(), 8, width, tall, width)
             self.slide(self.home() if shown else self.away())
@@ -138,13 +195,16 @@ class Strip(Gtk.Window):
         width, tall = self.width(), self.canvas.get_allocated_height()
         # What lies behind the bar, then the rounded bar itself.
         desk = self.shell.desk
-        if self.tucked and self.over:
-            ctx.set_source_surface(self.over, self.home() - self.x, 0)
-        elif desk.back:
-            ctx.set_source_surface(desk.kept_back or desk.back, -self.x, -8)
+        if self.alpha:
+            clear(ctx)
         else:
-            source(ctx, c["soft"])
-        ctx.paint()
+            if self.tucked and self.over:
+                ctx.set_source_surface(self.over, self.home() - self.x, 0)
+            elif desk.back:
+                ctx.set_source_surface(desk.kept_back or desk.back, -self.x, -8)
+            else:
+                source(ctx, c["soft"])
+            ctx.paint()
         rounded(ctx, 0, 0, width, tall, width / 2)
         source(ctx, c["bar"])
         ctx.fill()
@@ -291,6 +351,7 @@ class Phone(Gtk.Window):
         self.x, self.rest = (wide - width) // 2, tall - height - 14
         self.set_decorated(False)
         self.set_type_hint(Gdk.WindowTypeHint.UTILITY)
+        self.alpha = see_through(self)
         self.set_keep_above(True)
         self.set_skip_taskbar_hint(True)
         self.set_default_size(width, height)
@@ -322,7 +383,7 @@ class Phone(Gtk.Window):
         self.realize()
         tall = screen_size()[1]
         self.top = max(0, self.rest - 90)  # the spring carries the panel a little above its resting place
-        self.behind = behind(self.canvas, self.x, self.top, self.w, tall - self.top, 36)
+        self.behind = None if self.alpha else behind(self.canvas, self.x, self.top, self.w, tall - self.top, 36)
         self.make_drawing()
         self.show_all()
         self.present()
@@ -384,7 +445,9 @@ class Phone(Gtk.Window):
             self.make_drawing()
         whole, bare, items, hits, rights = self.drawing
         self.canvas.hits, self.canvas.rights = list(hits), list(rights)
-        if self.behind:
+        if self.alpha:
+            clear(ctx)
+        elif self.behind:
             corners(ctx, self.behind, self.top - self.y, self.w, self.h, 36)
         pressed = self.canvas.pressed if self.squishing < 1 else None
         if self.arrived >= 1 and pressed is None:
@@ -870,6 +933,7 @@ class Opening(Gtk.Window):
     def __init__(self, shell):
         super().__init__(type=Gtk.WindowType.POPUP)
         self.shell = shell
+        self.alpha = see_through(self)
         wide, tall = screen_size()
         self.x, self.y, self.timer, self.app, self.late = (wide - 320) // 2, tall - 86, 0, None, False
         self.set_default_size(320, 62)
@@ -882,7 +946,7 @@ class Opening(Gtk.Window):
         self.app, self.late = app, False
         if not self.get_visible():
             self.realize()
-            self.behind = behind(self.canvas, self.x, self.y, 320, 62, 24)
+            self.behind = None if self.alpha else behind(self.canvas, self.x, self.y, 320, 62, 24)
         self.show_all()
         self.canvas.queue_draw()
         self.wait(45)
@@ -910,7 +974,9 @@ class Opening(Gtk.Window):
 
     def draw(self, ctx):
         c = self.shell.settings.colours
-        if self.behind:
+        if self.alpha:
+            clear(ctx)
+        elif self.behind:
             corners(ctx, self.behind, 0, 320, 62, 24)
         rounded(ctx, 0, 0, 320, 62, 22)
         source(ctx, c["bar"])
@@ -962,6 +1028,7 @@ class Meter(Gtk.Window):
     def __init__(self, shell):
         super().__init__(type=Gtk.WindowType.POPUP)
         self.shell = shell
+        self.alpha = see_through(self)
         wide, tall = screen_size()
         self.set_default_size(300, 62)
         self.move((wide - 300) // 2, tall - 110)
@@ -976,7 +1043,7 @@ class Meter(Gtk.Window):
         wide, tall = screen_size()
         if not shown:
             self.realize()
-            self.behind = behind(self.canvas, (wide - 300) // 2, self.top, 300, tall - self.top, 24)
+            self.behind = None if self.alpha else behind(self.canvas, (wide - 300) // 2, self.top, 300, tall - self.top, 24)
 
             def rise(t):
                 self.y = round(tall - 62 - 48 * anim.back(t))
@@ -1002,7 +1069,9 @@ class Meter(Gtk.Window):
 
     def draw(self, ctx):
         c = self.shell.settings.colours
-        if self.behind:
+        if self.alpha:
+            clear(ctx)
+        elif self.behind:
             corners(ctx, self.behind, self.top - self.y, 300, 62, 24)
         rounded(ctx, 0, 0, 300, 62, 22)
         source(ctx, c["bar"])

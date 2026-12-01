@@ -1,4 +1,7 @@
 xset s 600 600 dpms 900 900 900 &
+# The compositor, for soft round corners; it is up before the desktop draws its bars. Creating
+# ~/.config/sticker-desk/no-compositor keeps it off.
+[ -e "$HOME/.config/sticker-desk/no-compositor" ] || { picom -b; sleep 1; }
 (sleep 1; dunst) &
 lxpolkit &  # asks for the password in a window when a program needs it
 # The file manager's first setup, once.
