@@ -166,7 +166,9 @@ class Shell:
         if look_key == self.applied:
             return
         self.applied = look_key
-        css = f"""
+        # The same rules other programs read from gtk.css at their start, loaded here so that the
+        # desktop's own menus follow a change at once.
+        css = theme.stylesheet(c) + f"""
         entry.sticker {{ background: transparent; border: none; box-shadow: none; color: {c['ink']};
             font-family: Nunito; font-weight: 800; font-size: 13px; padding: 0 4px; min-height: 0; }}
         textview.note, textview.note text {{ background: {c['warm']}; color: {c['ink']}; font-family: Nunito; font-weight: 800; font-size: 13px; }}

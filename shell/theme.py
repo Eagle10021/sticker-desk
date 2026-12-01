@@ -18,10 +18,10 @@ def xbm(rows):
             f"static char b_bits[] = {{{', '.join(hex(v) for v in data)}}};\n")
 
 
-def applications(c):
-    """Colours ordinary programs' windows, menus and buttons, and the terminal."""
+def stylesheet(c):
+    """The look of ordinary windows, menus and buttons, as GTK style rules."""
     ink, paper, accent, soft = c["ink"], c["paper"], c["accent"], c["soft"]
-    css = f"""
+    return f"""
 window, dialog, .background {{ background-color: {paper}; color: {ink}; }}
 headerbar, menubar, toolbar, notebook > header, statusbar, .sidebar, placessidebar list {{ background: {soft}; color: {ink}; }}
 menu, popover, .context-menu {{ background: {paper}; color: {ink}; border: 2px solid {ink}; }}
@@ -41,9 +41,14 @@ entry {{ border: 2px solid {ink}; border-radius: 10px; }}
 tooltip, tooltip.background, tooltip decoration {{ background: {paper}; border: 2px solid {ink}; border-radius: 0; box-shadow: none; }}
 tooltip *, tooltip label {{ background: transparent; color: {ink}; text-shadow: none; font-weight: bold; }}
 """
+
+
+def applications(c):
+    """Colours ordinary programs, and the terminals."""
+    accent = c["accent"]
     folder = Path(GLib.get_user_config_dir()) / "gtk-3.0"
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "gtk.css").write_text(css)
+    (folder / "gtk.css").write_text(stylesheet(c))
     shades = ["#3b3048", "#ff8fa3", "#a9e5b0", "#ffe29a", "#a8c7fa", "#f5a9d0", "#9fe3e3", "#f3e9f5",
               "#6d6080", "#ffb3c1", "#c5f2ca", "#ffefc2", "#c9dcff", "#ffcbe5", "#c6f3f3", "#ffffff"]
     kitty(c, shades)
