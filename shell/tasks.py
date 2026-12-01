@@ -8,7 +8,7 @@ try:
 except (ImportError, ValueError):
     Wnck = None
 
-DEFAULT_PINS = ["sticker-browser.desktop", "firefox-esr.desktop", "pcmanfm.desktop", "xfce4-terminal.desktop", "geany.desktop",
+DEFAULT_PINS = ["sticker-browser.desktop", "firefox-esr.desktop", "thunar.desktop", "xfce4-terminal.desktop", "geany.desktop",
                 "libreoffice-writer.desktop", "sticker-music.desktop", "mpv.desktop"]
 # Programs that only start other programs, whose names say nothing about the windows.
 WRAPPERS = {"env", "sh", "bash", "python3"}

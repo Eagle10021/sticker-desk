@@ -1,0 +1,67 @@
+#!/bin/sh
+# Sets up Thunar for this user to look and work much like Dolphin: pink folders, a side bar of places,
+# tabs, a split view button, a path that can be typed into and no menu bar.
+set -eu
+t() { xfconf-query -c thunar -p "/$1" -n -t "$2" -s "$3"; }
+t last-view string ThunarIconView
+t default-view string ThunarIconView
+t last-icon-view-zoom-level string THUNAR_ZOOM_LEVEL_150_PERCENT
+t last-side-pane string THUNAR_SIDEPANE_TYPE_SHORTCUTS
+t last-menubar-visible bool false
+t last-statusbar-visible bool true
+t last-window-width int 860
+t last-window-height int 600
+t misc-use-csd bool false
+# Dolphin's order: back, forward, view, new tab, path, split, search, menu.
+on="back:1,forward:1,view-switcher:1,new-tab:1,location-bar:1,toggle-split-view:1,search:1,menu:1"
+off="open-parent:0,open-home:0,new-window:0,undo:0,redo:0,zoom-out:0,zoom-in:0,zoom-reset:0,view-as-icons:0"
+t last-toolbar-items string "$on,$off,view-as-detailed-list:0,view-as-compact-list:0,reload:0"
+t misc-open-new-window-as-tab bool true
+t misc-always-show-tabs bool false
+t misc-folders-first bool true
+t misc-show-delete-action bool true
+t misc-text-beside-icons bool false
+t misc-thumbnail-mode string THUNAR_THUMBNAIL_MODE_ALWAYS
+
+# The places Dolphin lists, and the pink folders of the laptop's Dolphin.
+for name in Desktop Documents Downloads Music Videos Pictures; do mkdir -p "$HOME/$name"; done
+bookmarks="$HOME/.config/gtk-3.0/bookmarks"
+mkdir -p "$(dirname "$bookmarks")"; touch "$bookmarks"
+for name in Documents Downloads Music Videos Pictures; do
+    grep -qs "^file://$HOME/$name\( \|\$\)" "$bookmarks" || echo "file://$HOME/$name $name" >> "$bookmarks"
+done
+
+pink="$HOME/.local/share/icons/Papirus-Pink"
+rm -rf "$pink"
+dirs=
+for source in /usr/share/icons/Papirus/*/places; do
+    size=$(basename "$(dirname "$source")")
+    mkdir -p "$pink/$size/places"
+    for file in "$source"/folder-pink*.svg "$source"/user-pink*.svg; do
+        [ -e "$file" ] || continue
+        plain=$(basename "$file" | sed 's/-pink//')
+        ln -s "$file" "$pink/$size/places/$plain"
+        case $plain in
+            folder.svg) ln -s "$file" "$pink/$size/places/inode-directory.svg" ;;
+        esac
+    done
+    dirs="$dirs${dirs:+,}$size/places"
+done
+{
+    printf '[Icon Theme]\nName=Papirus Pink\nInherits=Papirus\nDirectories=%s\n' "$dirs"
+    for entry in $(printf '%s' "$dirs" | tr , ' '); do
+        size=${entry%%x*}; scale=1
+        case $entry in *@2x/*) scale=2 ;; esac
+        printf '\n[%s]\nContext=Places\nSize=%s\nScale=%s\nType=Fixed\n' "$entry" "$size" "$scale"
+    done
+} > "$pink/index.theme"
+ini="$HOME/.config/gtk-3.0/settings.ini"
+if grep -qs '^gtk-icon-theme-name=' "$ini"; then
+    sed -i 's/^gtk-icon-theme-name=.*/gtk-icon-theme-name=Papirus-Pink/' "$ini"
+else
+    printf '[Settings]\ngtk-icon-theme-name=Papirus-Pink\n' >> "$ini"
+fi
+xdg-mime default thunar.desktop inode/directory 2>/dev/null || {
+    mkdir -p "$HOME/.config"
+    printf '[Default Applications]\ninode/directory=thunar.desktop\n' >> "$HOME/.config/mimeapps.list"
+}

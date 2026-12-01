@@ -1,0 +1,32 @@
+#!/bin/bash
+# Claude Code on a home server, shown in a terminal here, with this laptop's home folder shared to it
+# for as long as the window is open. The key's passphrase is asked once each time.
+# Settings, in ~/.config/claude-remote.conf:  HOST=user@address
+run=${XDG_RUNTIME_DIR:-/tmp}
+hold() { printf '\n%s\nPress Enter to close.' "$1"; read -r _; exit 1; }
+. "$HOME/.config/claude-remote.conf" 2>/dev/null
+[ -n "${HOST:-}" ] || hold "Write HOST=user@address in ~/.config/claude-remote.conf first."
+
+exec 9>"$run/claude-remote.lock"
+flock -n 9 || hold "Claude is already open in another window."
+opts=(-i "$HOME/.ssh/claude_remote" -o IdentitiesOnly=yes -o IdentityAgent=none
+      -o UserKnownHostsFile="$HOME/.ssh/claude_known_hosts" -o StrictHostKeyChecking=yes
+      -o ControlPath="$run/claude-ssh" -o ServerAliveInterval=30 -o ConnectTimeout=20)
+files=
+folder=$(mktemp -d "$run/claude-files.XXXXXX") || hold "No room for temporary files."
+finish() {
+    [ -n "$files" ] && kill "$files" 2>/dev/null
+    ssh "${opts[@]}" -O exit "$HOST" 2>/dev/null
+    rm -rf "$folder"
+}
+trap finish EXIT
+trap 'exit 129' HUP INT TERM
+
+echo "Connecting..."
+# One signed-in connection, which the two uses below share.
+ssh "${opts[@]}" -o ControlMaster=yes -fN "$HOST" 9>&- || hold "Could not connect to the server."
+mkfifo "$folder/pipe" || hold "Could not share the files."
+{ /usr/lib/openssh/sftp-server -d "$HOME" < "$folder/pipe" |
+    ssh "${opts[@]}" "$HOST" files > "$folder/pipe"; } 9>&- &
+files=$!
+ssh "${opts[@]}" -t "$HOST" claude || hold "Claude ended with an error."

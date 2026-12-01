@@ -2,6 +2,7 @@
 """Sticker Desk: the desktop, its bars and pop-ups, in one small program for a machine without 3D."""
 import datetime as dt
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -438,7 +439,7 @@ class Shell:
         elif name == "terminal":
             system.start("xfce4-terminal")
         elif name == "files":
-            system.start("pcmanfm")
+            system.start("thunar" if shutil.which("thunar") else "pcmanfm")
         elif name == "command" and self.settings["access_command"]:
             system.start(self.settings["access_command"])
 
@@ -448,6 +449,14 @@ class Shell:
             self.action(words[0])
         elif words[:1] in (["access"], ["zoom"]):
             self.action(self.settings[words[0]])
+        elif words[:1] == ["cursor"] and len(words) == 3 and words[1].isdigit():
+            # A pointer theme installed by another program (CursorPort Lite), to be used and kept.
+            chosen = self.settings.setdefault("hardware", {}).setdefault("cursor", {})
+            chosen.update(size=int(words[1]), theme=words[2])
+            self.settings.save(tell=False)
+            devices.apply_cursor(chosen)
+            if self.open_panel:
+                self.open_panel.forget()
         elif words[:1] == ["screenshot"]:
             self.screenshot()
         elif words[:1] == ["restart"]:
@@ -500,9 +509,11 @@ class Shell:
         with connection:
             connection.settimeout(1)
             try:
-                words = connection.recv(200).decode(errors="replace").split()
+                message = connection.recv(400).decode(errors="replace").strip()
             except OSError:
                 return True
+        # A pointer theme's name may hold spaces of its own.
+        words = message.split(" ", 2) if message.startswith("cursor ") else message.split()
         try:
             self.command(words)
         except Exception as error:  # a failed request must not stop later ones

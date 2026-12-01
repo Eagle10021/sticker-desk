@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Claude
+Comment=Claude Code on a home server, with this laptop's files
+Exec=sh -c 'exec xfce4-terminal --disable-server --maximize -T Claude -e "$HOME/.local/bin/claude-remote"'
+Icon=utilities-terminal
+Categories=Development;
+StartupNotify=false

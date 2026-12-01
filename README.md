@@ -9,6 +9,8 @@
 A small 32-bit Linux with a sticker-scrapbook desktop, to sit beside Windows XP on a ThinkPad R51
 (2887AU1: Pentium M without PAE, 2 GB, Intel 855GM, 1024 x 768).
 
+![Estella](assets/banner.jpg)
+
 ![Sticker Desk on the R51 with its terminal greeting](screenshots/fastfetch.png)
 
 **State:** installed on the R51 beside Windows XP, with a themed boot menu. "Sticker Desk" is a
@@ -100,7 +102,48 @@ key repeat; screen, sound and the laptop's readings. Choices are applied again a
 when a device is plugged in. Pointers are set through `xinput`; the TrackPoint's sensitivity and the
 ThinkLight need the udev rule in `overlay/etc/udev/rules.d/`.
 
-A program that needs the administrator password asks in a window (lxpolkit).
+![The TrackPoint page on the R51](screenshots/hardware.png)
+
+A program that needs the administrator password asks in a window (lxpolkit). The desktop also runs
+in a session of its own (`setsid` in `.xinitrc`): without both, such a question went to the hidden
+first console and stopped every program of the desktop, leaving only the pointer moving.
+
+## Files
+
+Thunar, set up on the first start (`sticker-files-setup`) to look and work much like KDE's Dolphin:
+a side bar of places and devices, pink folders, a path that can be typed into, tabs (Ctrl+T), a split
+view (the toolbar button or F3) and no menu bar. Dolphin itself would bring some 180 packages.
+
+## Windows cursor packs
+
+[CursorPort Lite](https://github.com/Eagle10021/Custom-Cursors-Linux/tree/main/lite) (`sudo apt
+install nodejs`, then `sh lite/install.sh` from that repository) converts a pack from a folder or
+`.zip`, previews it and installs it. **Hardware → Cursor** then has a button for it.
+
+## Arduino
+
+The Arduino IDE (1.8.19, Debian's own, 32-bit) is not part of the built system. On the laptop:
+
+    sudo apt install arduino
+    sudo usermod -a -G dialout "$USER"     # permission to upload; then restart
+    arduino --install-library "LiquidCrystal,Keypad,SevSeg,DHT11"
+    arduino --board arduino:avr:mega:cpu=atmega2560 --pref update.check=false --save-prefs
+
+The libraries and the Mega 2560 default are what its owner's course needs. On the R51 the IDE opens
+in about half a minute and a small Mega sketch compiles in 20 to 30 seconds. Uploading to a board has
+not been tried yet.
+
+## Files on a home server
+
+    sh extras/share-setup.sh //SERVER/SHARE Name
+
+shows an SMB share as `~/Name`, also listed in the file manager's side bar. It connects when first
+opened. On the R51 it is used over Tailscale, so it works away from home too.
+
+## Claude Code
+
+Not possible on this processor; [`extras/claude-remote`](extras/claude-remote/README.md) runs it on a
+home server and opens it from the app list, with the laptop's files shared while it is open.
 
 ## See it from another computer
 
@@ -190,7 +233,8 @@ Fn keys.
 
 ## Layout
 
-`shell/` the desktop, `overlay/` system settings, `tools/` build and boot scripts, `assets/`
+`shell/` the desktop, `overlay/` system settings, `tools/` build and boot scripts, `extras/` things set
+up on the owner's laptop only, `assets/`
 pictures and font. `firmware/` (the laptop's own tables) is kept out of the repository.
 
 ## Art and credits
@@ -200,7 +244,7 @@ generated or redrawn.
 
 | Wallpaper and picture | Source | Owner |
 | --- | --- | --- |
-| Estella | *Arknights: Endfield* official art | Hypergryph / GRYPHLINE |
+| Estella (also cropped as the banner and emblem) | *Arknights: Endfield* official art | Hypergryph / GRYPHLINE |
 | Rossi | *Arknights: Endfield* operator splash art, from endfield.wiki.gg | Hypergryph / GRYPHLINE |
 | Phrolova | *Wuthering Waves* promotional art | Kuro Games |
 | Shorekeeper | *Wuthering Waves* official art | Kuro Games |

@@ -1,0 +1,33 @@
+#!/bin/sh
+# Runs on the server, for a key that authorized_keys limits to this script.
+#   files   mounts the laptop's home folder, served by the laptop over this same connection
+#   claude  starts Claude Code in that folder
+# Optional settings, in ~/.config/claude-remote-server.conf:
+#   EXTRA_DIR=/path    a further folder on the server that Claude may work in
+here="$HOME/laptop"
+EXTRA_DIR=
+[ -r "$HOME/.config/claude-remote-server.conf" ] && . "$HOME/.config/claude-remote-server.conf"
+case "$SSH_ORIGINAL_COMMAND" in
+files)
+    fusermount3 -uz "$here" 2>/dev/null
+    mkdir -p "$here" || exit 1
+    sshfs : "$here" -o passive -f -o idmap=user
+    fusermount3 -uz "$here" 2>/dev/null
+    ;;
+claude)
+    tries=0
+    until mountpoint -q "$here"; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 60 ] || { echo "The laptop's files did not arrive."; exit 1; }
+        sleep 0.5
+    done
+    cd "$here" || exit 1
+    exec "$HOME/.local/bin/claude" ${EXTRA_DIR:+--add-dir "$EXTRA_DIR"} --append-system-prompt "This session runs \
+on a home server and is used from the owner's laptop. $here is the laptop's home folder, mounted over SSH: files \
+read or edited there are the laptop's own. Commands run on the server, not on the laptop."
+    ;;
+*)
+    echo "This key only opens Claude." >&2
+    exit 1
+    ;;
+esac

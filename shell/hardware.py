@@ -253,7 +253,7 @@ class Hardware(Phone):
         devices.apply_cursor(self.saved["cursor"])
 
     def page_cursor(self, ctx, c):
-        themes = devices.cursor_themes()[:8]
+        themes = devices.cursor_themes()[:12]
         short = {name: name.replace("DMZ-", "DMZ ").replace("_", " ").title().replace("Dmz", "DMZ") for name in themes}
         now = devices.current("theme")
         self.pick(ctx, c, 0, "Pointer picture", [(n, short[n]) for n in themes], now if now in themes else "Adwaita",
@@ -266,7 +266,14 @@ class Hardware(Phone):
         self.pick(ctx, c, row + 2, "Drag starts after", [(4, "A touch"), (8, "Usual"), (16, "Further")],
                   devices.current("drag"), lambda v: self.cursor("drag", v))
         self.switch(ctx, c, row + 3, "Blinking text cursor", devices.current("blink"), lambda v: self.cursor("blink", v))
-        self.words(ctx, c, row + 5, "Programs that are already open take a new pointer after they are reopened.")
+        porter = Path.home() / ".local/share/cursorport-lite/cursorport_lite.py"
+        last = row + 4
+        if porter.exists():
+            self.chip(ctx, c, FIELD, TOP + last * ROW + 2, 230, 28, "Add a Windows cursor pack",
+                      lambda: (self.shell.close_panel(), system.start(["python3", str(porter)])), size=11)
+            last += 1
+        if last < 10:
+            self.words(ctx, c, last, "Open programs take a new pointer after they are reopened.")
 
     # Keyboard.
 

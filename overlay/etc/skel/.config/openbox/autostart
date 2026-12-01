@@ -1,4 +1,7 @@
 xset s 600 600 dpms 900 900 900 &
 (sleep 1; dunst) &
 lxpolkit &  # asks for the password in a window when a program needs it
+# The file manager's first setup, once.
+[ -e "$HOME/.config/sticker-desk/files-set" ] || { sticker-files-setup &&
+    mkdir -p "$HOME/.config/sticker-desk" && touch "$HOME/.config/sticker-desk/files-set"; }
 /usr/local/share/sticker-desk/sdesk.py > "$HOME/.sticker-desk.log" 2>&1 &
