@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Sticker Launcher</string>
+    <string name="capsule_label">Camera capsule</string>
+    <string name="capsule_description">Draws a capsule that opens out of the front camera for music, notifications and replies, downloads, timers, calls, charging, shortcuts and quick controls. It can also open the shade, take a screenshot or lock the phone when you ask it to. It asks for no accessibility events, cannot read the screen, and uses no sensors.</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application>
+        <activity
+            android:name=".DemoNotifyActivity"
+            android:exported="true" />
+        <receiver android:name=".DemoReply" android:exported="false" />
+        <activity
+            android:name=".DemoPlayerActivity"
+            android:exported="true" />
+        <activity
+            android:name=".DemoWallpaperActivity"
+            android:exported="true" />
+    </application>
+</manifest>

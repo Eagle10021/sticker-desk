@@ -252,10 +252,16 @@ Fn keys.
 1. Sleep, hibernate and the remaining Fn keys.
 2. Heavy web pages rendered on a home server, a Discord client, a focus mode.
 
+## Phone launcher
+
+[`launcher/`](launcher) holds **Sticker Launcher**, the Android home screen in the same sticker style
+(beta). Its APKs are published as `launcher-v...` releases of this repository; see the
+[launcher README](launcher/README.md).
+
 ## Layout
 
 `shell/` the desktop, `overlay/` system settings, `tools/` build and boot scripts, `extras/` things set
-up on the owner's laptop only, `assets/`
+up on the owner's laptop only, `launcher/` the Android launcher, `assets/`
 pictures and font. `firmware/` (the laptop's own tables) is kept out of the repository.
 
 ## Art and credits

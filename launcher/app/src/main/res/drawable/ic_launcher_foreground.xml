@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Four sticker cards in a grid. -->
+    <path android:fillColor="#FFFFFF" android:strokeColor="#3B2150" android:strokeWidth="3.5"
+        android:pathData="M37,32h12a5,5 0 0 1 5,5v12a5,5 0 0 1 -5,5h-12a5,5 0 0 1 -5,-5v-12a5,5 0 0 1 5,-5z" />
+    <path android:fillColor="#F48FB1" android:strokeColor="#3B2150" android:strokeWidth="3.5"
+        android:pathData="M69,32a11,11 0 1 1 -0.1,0z" />
+    <path android:fillColor="#B39DDB" android:strokeColor="#3B2150" android:strokeWidth="3.5"
+        android:pathData="M37,60h12a5,5 0 0 1 5,5v6a5,5 0 0 1 -5,5h-12a5,5 0 0 1 -5,-5v-6a5,5 0 0 1 5,-5z" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#3B2150" android:strokeWidth="3.5"
+        android:pathData="M64,58h10a5,5 0 0 1 5,5v10a5,5 0 0 1 -5,5h-10a5,5 0 0 1 -5,-5v-10a5,5 0 0 1 5,-5z" />
+</vector>

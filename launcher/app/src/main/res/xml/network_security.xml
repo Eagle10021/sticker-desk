@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain HTTP is allowed because Home Assistant at home is often reached as http://<address>:8123,
+     an address the user types in. Everything the launcher fetches by itself (updates, the forecast)
+     uses HTTPS. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
