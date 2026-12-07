@@ -18,3 +18,11 @@ sed -i 's/^MODULES=most/MODULES=dep/' /etc/initramfs-tools/initramfs.conf
 if dpkg -s nbd-client >/dev/null 2>&1; then apt-get purge -y nbd-client; fi
 update-initramfs -u -k "$K"
 ls -la "/boot/initrd.img-$K"
+# The Wi-Fi rules for each country: without them the kernel complains on the screen at every start
+# and the Wi-Fi keeps to the most limited rules.
+apt-get install -y wireless-regdb
+# Kernel warnings stay in the log instead of the screen.
+if ! grep -q 'loglevel=3' /etc/default/grub; then
+    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT="quiet"/GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3"/' /etc/default/grub
+    update-grub
+fi

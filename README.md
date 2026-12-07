@@ -32,8 +32,8 @@ working name.
 | Disk layout | Windows XP 20 GB, swap 2 GB, Linux 34 GB; zram swap as well |
 
 On this machine the installed system uses about 6 GB of disk (with the language models and a game)
-and about 0.4 GB of memory when idle. Linux reached the login screen about 52 seconds after GRUB;
-see [Start-up](#start-up) for what was changed.
+and about 0.4 GB of memory when idle. Linux reaches the login screen about 38 seconds after GRUB
+(52 before the changes in [Start-up](#start-up)).
 
 ![The desktop](screenshots/decorated.png)
 
@@ -294,7 +294,14 @@ backup in the way of the login screen, which appeared about 52 seconds after GRU
 server spending 11 seconds loading software OpenGL. [`extras/boot-speed`](extras/boot-speed/install.sh)
 keeps the journal to 16 MB, starts Tailscale at low priority, stops the backup catching up at boot
 and builds the initramfs with this laptop's drivers only, without network-boot support (31.8 MB to
-11.6 MB). With 3D on, the display server's OpenGL loads in 0.4 seconds.
+11.6 MB). It also installs the Wi-Fi rules file (`wireless-regdb`), whose absence printed
+`failed to load regulatory.db` at every start, and keeps kernel warnings off the screen.
+
+The display server loads a GL driver for itself whatever its settings say (`AIGLX` off is ignored by
+X.Org 21.1): software GL took 11 seconds, Debian's `i915` library 13. With 3D on, `sticker-gl` has
+LightDM start it with Mesa 21.3's small driver, which loads in about a second. Together the login
+screen came 14 seconds sooner: 37.9 seconds after GRUB instead of 51.6 (Linux starts in 39.6 s in
+all, kernel 6.4 s).
 
 ## Buttons
 
@@ -323,11 +330,10 @@ Fn keys.
 3. **Web**: heavy pages rendered on a home server and shown on the laptop; a Discord client.
 4. **Games**: build Half-Life (Xash3D FWGS), set up Daggerfall in DOSBox.
 5. **Sticker Chat**: the remote models (the home server's llama.cpp) are set up but not yet tried.
-6. **Start-up**: time a cold boot after the changes in `extras/boot-speed`.
-7. **Arduino**: uploading to a board.
-8. **Hardware**: the battery holds 6% of its charge, and the 2004 IDE disk is the slowest part; an
+6. **Arduino**: uploading to a board.
+7. **Hardware**: the battery holds 6% of its charge, and the 2004 IDE disk is the slowest part; an
    IDE-to-mSATA SSD and a new battery would help most.
-9. The cards' first appearance at login runs at 7-20 frames a second.
+8. The cards' first appearance at login runs at 7-20 frames a second.
 
 ## Phone launcher
 

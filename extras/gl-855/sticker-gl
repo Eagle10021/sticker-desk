@@ -7,6 +7,7 @@
 set -e
 CONF=/etc/X11/xorg.conf.d/20-video.conf
 SESSION=/etc/X11/Xsession.d/60sticker-gl
+SERVER=/etc/lightdm/lightdm.conf.d/60-sticker-gl.conf
 LIB=/usr/local/lib/sticker-gl
 
 case "$1" in
@@ -33,6 +34,15 @@ CONF
 export __GLX_VENDOR_LIBRARY_NAME=amber
 export LIBGL_DRIVERS_PATH=/usr/local/lib/sticker-gl/dri
 SESSION
+    # The display server loads a GL driver for itself whatever its settings say. Debian's is a large
+    # library that took 13 seconds to load from the R51's disk at each start; this one is small.
+    if [ -d /etc/lightdm/lightdm.conf.d ]; then
+        cat > "$SERVER" <<'SERVERCONF'
+# sticker-gl: the display server uses Mesa 21.3's small i830 driver for its own GL.
+[Seat:*]
+xserver-command=env LIBGL_DRIVERS_PATH=/usr/local/lib/sticker-gl/dri X
+SERVERCONF
+    fi
     echo "3D on from the next login."
     ;;
 off)
@@ -48,7 +58,7 @@ Section "OutputClass"
     Option "DRI" "false"
 EndSection
 CONF
-    rm -f "$SESSION"
+    rm -f "$SESSION" "$SERVER"
     echo "3D off from the next login."
     ;;
 status)
