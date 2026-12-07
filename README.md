@@ -21,17 +21,19 @@ working name.
 | Part | What it is |
 | --- | --- |
 | Model | IBM ThinkPad R51, 2887AU1 (BIOS 1VET58WW 1.16) |
-| Processor | Intel Pentium M 1.7 GHz, one core, SSE2, no PAE |
-| Memory | 2 GB |
-| Graphics | Intel 82852/855GM, 2D acceleration only |
+| Processor | Intel Pentium M 1.7 GHz (Dothan, 2 MB cache), one core, SSE2, no SSE3, no PAE |
+| Memory | 2 GB, the chipset's maximum |
+| Graphics | Intel 82852/855GM: 2D acceleration (SNA), and OpenGL 1.3 with Mesa 21.3 ([3D](#3d)) |
 | Screen | 1024 x 768 |
 | Storage | Hitachi HTS726060M9AT00, 60 GB IDE; Matsushita UJ-811 DVD drive |
 | Network | Intel 82541GI gigabit Ethernet; Atheros AR5212 Wi-Fi (802.11a/b/g) |
 | Sound | Intel ICH4 AC'97 with AD1981B |
-| Disk layout | Windows XP 20 GB, swap 2 GB, Linux 34 GB |
+| Battery | IBM pack, worn to about 6% (2.8 of 47.5 Wh): the R51 runs from the mains |
+| Disk layout | Windows XP 20 GB, swap 2 GB, Linux 34 GB; zram swap as well |
 
-On this machine the installed system uses about 2.9 GB of disk and about 0.4 GB of memory when idle,
-and Linux starts in about 45 seconds.
+On this machine the installed system uses about 6 GB of disk (with the language models and a game)
+and about 0.4 GB of memory when idle. Linux reached the login screen about 52 seconds after GRUB;
+see [Start-up](#start-up) for what was changed.
 
 ![The desktop](screenshots/decorated.png)
 
@@ -43,7 +45,10 @@ and Linux starts in about 45 seconds.
 - Colours from the wallpaper with Google's Material You algorithm, or fixed sets.
 - Cards: weather, calendar, flip clock (12 or 24 hour), to-do, note, picture, now playing.
 - Washi tape, charms, shaped and patterned cards, tilt, die-cut and photo stickers, tap effects.
-- Bouncy animations at about 30 frames a second on the R51, without a compositor or 3D.
+- Bouncy animations at about 60 frames a second on the R51 (pop-ups; the cards' first appearance at
+  login is slower).
+- **Sticker Chat**: a language model running on the laptop itself, offline ([below](#sticker-chat)).
+- 3D for the 855GM through Mesa 21.3, a game mode and a few games of its era ([below](#games)).
 - Two terminals: xfce4-terminal for everyday use, and kitty, drawn in software, where `fastfetch`
   shows a real picture. On the R51 kitty opens in about 3 seconds and idles at 2% processor.
 - ThinkPad buttons: volume in 5% steps, mute, Access IBM and Fn+Space.
@@ -98,7 +103,10 @@ resize.
 
 Settings has a **Hardware** page (also in the app list): cursor picture, size and click timing;
 TouchPad, TrackPoint and mouse speed, acceleration, scroll direction and taps; keyboard layout and
-key repeat; screen, sound and the laptop's readings. Choices are applied again at each start and
+key repeat; screen, sound and the laptop's readings. **Colour** writes the graphics chip's colour table
+(contrast as an S-curve, black level, midtones, warmth, red, green and blue) for the R51's washed-out
+TN panel; its "Angle" preset copies how the panel looks from below, where its colours are best. The
+chip cannot mix channels, so saturation applies only to the desktop's own pictures. Choices are applied again at each start and
 when a device is plugged in. Pointers are set through `xinput`; the TrackPoint's sensitivity and the
 ThinkLight need the udev rule in `overlay/etc/udev/rules.d/`.
 
@@ -225,9 +233,68 @@ width.
 
 ## Graphics
 
-Current Mesa has no driver for the 855GM, and the display server deadlocked while trying it. Intel's
-own X driver gives 2D acceleration (SNA) with 3D switched off. Movement stays quick because each
-card and pop-up is drawn once and then only copied about.
+Intel's own X driver gives 2D acceleration (SNA). Movement stays quick because each card and pop-up is
+drawn once and then only copied about. The desktop does not draw with OpenGL; its animations were
+held at 30 frames a second by its own clock, not by the processor, and now run at 60.
+
+### 3D
+
+Current Mesa has no 3D driver for the 855GM: the chips of its generation were dropped in Mesa 22.0.
+[`extras/gl-855`](extras/gl-855) builds Mesa 21.3.9's classic `i915` driver, whose i830 part drives
+them, for 32-bit Debian 13, and installs it in `/usr/local/lib/sticker-gl` as a separate GL vendor
+(glvnd's "amber"), so Debian's Mesa stays as it is.
+
+    extras/gl-855/build-mesa.sh mesa-21.3.9      # in Docker; mesa-21.3.9.tar.xz from archive.mesa3d.org
+    sudo sticker-gl on                            # or off; takes effect at the next login
+
+With it on, programs get OpenGL 1.3 with direct rendering ("Mesa DRI Intel 852GM/855GM"). There are
+no shaders, and the chip transforms no vertices, so small scenes are no faster than Debian's
+software renderer while full-screen ones are (glxgears full screen: 45 frames a second against 31).
+kitty needs OpenGL 3.1, so a wrapper in `/usr/local/bin` starts it with Debian's Mesa. picom stays on
+XRender: its OpenGL backend needs 3.3. Debian's newer Mesa deadlocked the display server on this chip
+with the modesetting driver; with Intel's driver and DRI2 it has not.
+
+## Sticker Chat
+
+![Sticker Chat answering from the laptop's own readings](screenshots/chat.png)
+
+A chat window for small language models run by llama.cpp on the R51 itself, with no network. llama.cpp
+needs SSE3 or newer for its fast code, so [`extras/local-ai`](extras/local-ai/README.md) adds SSE2
+versions for the Pentium M. SmolLM2 135M writes about 6 words a second, Qwen2.5 0.5B about 1.6.
+
+- The model loads when the window opens (2 seconds for the smallest) and is unloaded when it closes,
+  or with **Unload**.
+- Questions about the laptop (battery, heat, memory, disk, Wi-Fi...) get the matching readings, and
+  **Web** adds search results from a SearXNG server; a fold-out under each reply shows what was
+  given, since a model this small often gets it wrong.
+- The models of a llama.cpp server elsewhere (over Tailscale) are listed too, when it is running.
+
+## Games
+
+Steam cannot run here (it needs a 64-bit processor), so games are copied from another computer and run
+without it. What suits the R51 is what suits a 2004 laptop: 32-bit, no shaders, little memory.
+
+| Game | How | State |
+| --- | --- | --- |
+| Doki Doki Literature Club | Ren'Py 6.99's own 32-bit Linux files, drawn by the 855GM without shaders | works; in the app list |
+| Half-Life | Xash3D FWGS with hlsdk-portable and the owned game's data (`extras/games/build-xash.sh`) | not built yet |
+| The Elder Scrolls II: Daggerfall | DOSBox | not set up yet |
+
+Ren'Py 6.99 needs `libglu1-mesa` and `GLIBC_TUNABLES=glibc.rtld.execstack=2` (glibc 2.41 otherwise
+refuses its modules). The menu entry is in `extras/games/ddlc.desktop`.
+
+**Game mode:** `sticker-play <game>` stops the desktop and picom while the game runs, giving it about
+90 MB and the compositor's work, and starts them again when it ends. Start it from the app list, not
+over SSH.
+
+## Start-up
+
+`systemd-analyze` on the R51 showed the journal flush (9.8 s), Tailscale (11.7 s) and a catch-up
+backup in the way of the login screen, which appeared about 52 seconds after GRUB, and the display
+server spending 11 seconds loading software OpenGL. [`extras/boot-speed`](extras/boot-speed/install.sh)
+keeps the journal to 16 MB, starts Tailscale at low priority, stops the backup catching up at boot
+and builds the initramfs with this laptop's drivers only, without network-boot support (31.8 MB to
+11.6 MB). With 3D on, the display server's OpenGL loads in 0.4 seconds.
 
 ## Buttons
 
@@ -249,8 +316,18 @@ Fn keys.
 
 ## Left to do
 
-1. Sleep, hibernate and the remaining Fn keys.
-2. Heavy web pages rendered on a home server, a Discord client, a focus mode.
+1. **Sleep**: the first try hung before the fix in `extras/sleep-fix`; not tried since. Hibernate and
+   the remaining Fn keys are untested.
+2. **Windows XP**: its first start from the resized disk (it will check the disk once) is not yet
+   confirmed.
+3. **Web**: heavy pages rendered on a home server and shown on the laptop; a Discord client.
+4. **Games**: build Half-Life (Xash3D FWGS), set up Daggerfall in DOSBox.
+5. **Sticker Chat**: the remote models (the home server's llama.cpp) are set up but not yet tried.
+6. **Start-up**: time a cold boot after the changes in `extras/boot-speed`.
+7. **Arduino**: uploading to a board.
+8. **Hardware**: the battery holds 6% of its charge, and the 2004 IDE disk is the slowest part; an
+   IDE-to-mSATA SSD and a new battery would help most.
+9. The cards' first appearance at login runs at 7-20 frames a second.
 
 ## Phone launcher
 
@@ -260,8 +337,9 @@ Fn keys.
 
 ## Layout
 
-`shell/` the desktop, `overlay/` system settings, `tools/` build and boot scripts, `extras/` things set
-up on the owner's laptop only, `launcher/` the Android launcher, `assets/`
+`shell/` the desktop (and Sticker Chat, Music, Browser), `overlay/` system settings, `tools/` build and
+boot scripts, `extras/` things set up on the owner's laptop only (3D, language models, games, start-up,
+login screen, sleep), `launcher/` the Android launcher, `assets/`
 pictures and font. `firmware/` (the laptop's own tables) is kept out of the repository.
 
 ## Art and credits

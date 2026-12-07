@@ -168,7 +168,79 @@ def apply_keyboard(saved):
 
 # Screen.
 
-WARMTH = dict(normal="1:1:1", warm="1:0.92:0.80", warmer="1:0.84:0.64")
+# The older "Colour" choice, as an amount of warmth.
+WARMTH = dict(normal=0.0, warm=0.45, warmer=0.85)
+COLOUR = dict(contrast=0.0, black=0.0, gamma=1.0, warmth=0.0, red=1.0, green=1.0, blue=1.0)
+
+
+def colour_curve(saved, channel, x):
+    """One point of the screen's colour table, 0...1 in and out. Contrast bends the middle into an S,
+    which keeps black and white where they are; black level pulls the dark end down, as a washed-out
+    panel needs; gamma darkens (above 1) or lightens the middle; warmth and the channels scale."""
+    import math
+    s = {**COLOUR, **saved}
+    if isinstance(s["warmth"], str):
+        s["warmth"] = WARMTH.get(s["warmth"], 0.0)
+    y = x - s["contrast"] * math.sin(2 * math.pi * x) / (2 * math.pi)
+    y = max(0.0, (y - s["black"]) / (1 - s["black"])) if s["black"] < 1 else 0.0
+    y = y ** s["gamma"]
+    gain = {"red": s["red"], "green": s["green"] * (1 - 0.16 * s["warmth"]), "blue": s["blue"] * (1 - 0.36 * s["warmth"])}
+    return max(0.0, min(1.0, y * gain[channel]))
+
+
+def set_colour(saved):
+    """Writes the colour table into the graphics chip through XRandR (xrandr --gamma has only a power
+    curve per channel). Returns False if it could not."""
+    import ctypes
+    from ctypes import POINTER, Structure, c_int, c_ulong, c_ushort, c_void_p
+
+    class Gamma(Structure):
+        _fields_ = [("size", c_int), ("red", POINTER(c_ushort)), ("green", POINTER(c_ushort)), ("blue", POINTER(c_ushort))]
+
+    class Resources(Structure):
+        _fields_ = [("timestamp", c_ulong), ("config_timestamp", c_ulong), ("ncrtc", c_int), ("crtcs", POINTER(c_ulong)),
+                    ("noutput", c_int), ("outputs", POINTER(c_ulong)), ("nmode", c_int), ("modes", c_void_p)]
+
+    try:
+        x11, xrr = ctypes.CDLL("libX11.so.6"), ctypes.CDLL("libXrandr.so.2")
+    except OSError:
+        return False
+    x11.XOpenDisplay.restype = c_void_p
+    x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+    x11.XDefaultRootWindow.restype = c_ulong
+    x11.XDefaultRootWindow.argtypes = [c_void_p]
+    xrr.XRRGetScreenResourcesCurrent.restype = POINTER(Resources)
+    xrr.XRRGetScreenResourcesCurrent.argtypes = [c_void_p, c_ulong]
+    xrr.XRRGetCrtcGammaSize.argtypes = [c_void_p, c_ulong]
+    xrr.XRRAllocGamma.restype = POINTER(Gamma)
+    xrr.XRRAllocGamma.argtypes = [c_int]
+    xrr.XRRSetCrtcGamma.argtypes = [c_void_p, c_ulong, POINTER(Gamma)]
+    xrr.XRRFreeGamma.argtypes = [POINTER(Gamma)]
+    xrr.XRRFreeScreenResources.argtypes = [POINTER(Resources)]
+    display = x11.XOpenDisplay(None)
+    if not display:
+        return False
+    try:
+        found = xrr.XRRGetScreenResourcesCurrent(display, x11.XDefaultRootWindow(display))
+        if not found:
+            return False
+        for i in range(found.contents.ncrtc):
+            crtc = found.contents.crtcs[i]
+            size = xrr.XRRGetCrtcGammaSize(display, crtc)
+            if size < 2:
+                continue
+            table = xrr.XRRAllocGamma(size)
+            for channel in ("red", "green", "blue"):
+                values = getattr(table.contents, channel)
+                for n in range(size):
+                    values[n] = round(colour_curve(saved, channel, n / (size - 1)) * 65535)
+            xrr.XRRSetCrtcGamma(display, crtc, table)
+            xrr.XRRFreeGamma(table)
+        xrr.XRRFreeScreenResources(found)
+        x11.XFlush(display)
+        return True
+    finally:
+        x11.XCloseDisplay(display)
 
 
 def output():
@@ -186,8 +258,8 @@ def apply_screen(saved):
         else:
             system.run("xset", "s", "off")
             system.run("xset", "-dpms")
-    if "warmth" in saved and output():
-        system.run("xrandr", "--output", output(), "--gamma", WARMTH.get(saved["warmth"], "1:1:1"))
+    if any(key in saved for key in COLOUR):
+        set_colour(saved)
 
 
 # The cursor, and how programs treat clicks.

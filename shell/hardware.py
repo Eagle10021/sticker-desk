@@ -11,7 +11,8 @@ from look import rounded, source, sticker, text
 from panels import Phone
 
 PAGES = [("cursor", "Cursor"), ("touchpad", "TouchPad"), ("taps", "Taps"), ("trackpoint", "TrackPoint"),
-         ("mouse", "Mouse"), ("keyboard", "Keyboard"), ("screen", "Screen"), ("sound", "Sound"), ("laptop", "Laptop")]
+         ("mouse", "Mouse"), ("keyboard", "Keyboard"), ("screen", "Screen"), ("colour", "Colour"), ("sound", "Sound"),
+         ("laptop", "Laptop")]
 LEFT, RIGHT = 190, 676  # the edges of a page
 FIELD = 320             # where the controls start
 TOP, ROW = 104, 39
@@ -147,7 +148,7 @@ class Hardware(Phone):
         text(ctx, LEFT, 54, "Hardware: " + dict(PAGES)[self.page], 18, c["ink"], 900)
         self.chip(ctx, c, self.w - 78, 48, 42, 34, "✕", self.shell.close_panel, size=13)
         for i, (key, name) in enumerate(PAGES):
-            self.chip(ctx, c, 34, TOP - 8 + i * 43, 130, 33, name, lambda k=key: self.show_page(k), key == self.page, size=12)
+            self.chip(ctx, c, 34, TOP - 8 + i * 39, 130, 31, name, lambda k=key: self.show_page(k), key == self.page, size=12)
         sticker(ctx, c, LEFT - 12, TOP - 10, RIGHT - LEFT + 24, self.h - TOP - 14, r=18)
         if self.page in ("touchpad", "taps", "trackpoint", "mouse"):
             kind = "touchpad" if self.page == "taps" else self.page
@@ -308,8 +309,7 @@ class Hardware(Phone):
                         lambda f: system.set_brightness(max(0.05, f)))
         self.pick(ctx, c, 1, "Screen off after", [(5, "5 min"), (10, "10 min"), (15, "15 min"), (30, "30 min"), (0, "Never")],
                   s.get("blank"), press("blank"), per_line=5)
-        self.pick(ctx, c, 2, "Colour", [("normal", "Normal"), ("warm", "Warm"), ("warmer", "Warmer")],
-                  s.get("warmth", "normal"), press("warmth"))
+        self.words(ctx, c, 2, "Contrast, warmth and the rest are on the Colour page.")
         if LIGHT.exists():
             writable = os.access(LIGHT / "brightness", os.W_OK)
             on = system.read(LIGHT / "brightness") not in ("", "0")
@@ -324,6 +324,47 @@ class Hardware(Phone):
             if not writable:
                 self.words(ctx, c, 4, "Fn+PgUp switches the ThinkLight.")
         self.words(ctx, c, 6, "Fn+Home and Fn+End also change the brightness.")
+
+    # Colour: a table in the graphics chip for each channel, and the desktop's own pictures.
+    COLOUR_ROWS = [("contrast", "Contrast", 0.0, 1.0, lambda v: f"{round(v * 100)}%"),
+                   ("black", "Black level", 0.0, 0.2, lambda v: f"{round(v * 100)}%"),
+                   ("gamma", "Midtones", 0.6, 1.8, lambda v: "darker" if v > 1.03 else "lighter" if v < 0.97 else "even"),
+                   ("warmth", "Warmth", 0.0, 1.0, lambda v: f"{round(v * 100)}%"),
+                   ("red", "Red", 0.5, 1.0, lambda v: f"{round(v * 100)}%"),
+                   ("green", "Green", 0.5, 1.0, lambda v: f"{round(v * 100)}%"),
+                   ("blue", "Blue", 0.5, 1.0, lambda v: f"{round(v * 100)}%"),
+                   ("saturation", "Pictures", 0.5, 2.0, lambda v: f"{round(v * 100)}%")]
+    PRESETS = {"Normal": dict(devices.COLOUR, saturation=1.0),
+               "Vivid": dict(devices.COLOUR, contrast=0.35, black=0.03, gamma=1.1, saturation=1.3),
+               # The R51's TN panel looks right from below, about 75 degrees off: darker middle, more contrast.
+               "Angle": dict(devices.COLOUR, contrast=0.25, black=0.02, gamma=1.35, saturation=1.15),
+               "Night": dict(devices.COLOUR, contrast=0.2, gamma=1.1, warmth=0.85, saturation=1.1)}
+
+    def page_colour(self, ctx, c):
+        s = self.saved.setdefault("screen", {})
+        if isinstance(s.get("warmth"), str):
+            s["warmth"] = devices.WARMTH.get(s["warmth"], 0.0)
+        for row, (key, words, low, high, shown) in enumerate(self.COLOUR_ROWS):
+            value = s.get(key, 1.0 if key == "saturation" else devices.COLOUR[key])
+
+            def change(fraction, key=key, low=low, high=high):
+                s[key] = round(low + (high - low) * fraction, 3)
+                if key == "saturation":
+                    self.soon("saturation", lambda: self.settings.save())  # the desktop redraws its pictures
+                else:
+                    self.soon("colour", lambda: (devices.set_colour(s), self.settings.save(tell=False)))
+
+            self.slider(ctx, c, row, words, (value - low) / (high - low), shown(value), change)
+        x = FIELD
+        for name, values in self.PRESETS.items():
+            def preset(values=values):
+                s.update(values)
+                devices.set_colour(s)
+                self.settings.save()
+            self.chip(ctx, c, x, TOP + 8 * ROW, 82, 28, name, preset, size=11)
+            x += 88
+        self.label(ctx, c, 8, "Presets")
+        self.words(ctx, c, 9, "The screen cannot mix its colours, so Pictures only changes the desktop's own.", 0.6)
 
     def page_sound(self, ctx, c):
         level, muted = self.level

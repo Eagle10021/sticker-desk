@@ -19,6 +19,7 @@ SHARE = Path(__file__).resolve().parent
 if not (SHARE / "wallpaper-estella.jpg").exists():
     SHARE = SHARE.parent / "assets"
 CONFIG = Path(GLib.get_user_config_dir()) / "sticker-desk" / "config.json"
+SATURATION = 1.0  # for the desktop's pictures; the screen itself cannot mix its colours
 
 
 def rgb(code):
@@ -65,12 +66,18 @@ class Settings(dict):
         # A wallpaper that has since gone, as when the set is changed, gives way to the usual one.
         if not os.path.exists(self["wallpaper"]):
             self["wallpaper"] = DEFAULTS["wallpaper"]
+        self.saturation()
+
+    def saturation(self):
+        global SATURATION
+        SATURATION = float(self.get("hardware", {}).get("screen", {}).get("saturation", 1.0))
 
     def save(self, tell=True):
         CONFIG.parent.mkdir(parents=True, exist_ok=True)
         part = CONFIG.with_suffix(".tmp")
         part.write_text(json.dumps(self, indent=1))
         os.replace(part, CONFIG)
+        self.saturation()
         if tell:
             for listener in list(self.listeners):
                 listener()
@@ -218,15 +225,17 @@ def icon(ctx, name, x, y, size, colour=None):
 def cover(path, width, height):
     """A picture scaled and cropped to fill the given size, favouring its upper part. Kept once made:
     loading and scaling a wallpaper takes a good part of a second on an old processor."""
-    return _cover(path, width, height, os.path.getmtime(path) if os.path.exists(path) else 0)
+    return _cover(path, width, height, os.path.getmtime(path) if os.path.exists(path) else 0, SATURATION)
 
 
 @functools.lru_cache(maxsize=12)
-def _cover(path, width, height, _changed):
+def _cover(path, width, height, _changed, saturation=1.0):
     picture = GdkPixbuf.Pixbuf.new_from_file(path)
     scale = max(width / picture.get_width(), height / picture.get_height())
     w, h = max(width, round(picture.get_width() * scale)), max(height, round(picture.get_height() * scale))
     scaled = picture.scale_simple(w, h, GdkPixbuf.InterpType.BILINEAR)
+    if abs(saturation - 1) > 0.01:
+        scaled.saturate_and_pixelate(scaled, saturation, False)
     surface = cairo.ImageSurface(cairo.FORMAT_RGB24, width, height)
     ctx = cairo.Context(surface)
     Gdk.cairo_set_source_pixbuf(ctx, scaled, -(w - width) / 2, -(h - height) / 4)
