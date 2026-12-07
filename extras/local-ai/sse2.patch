@@ -1,0 +1,94 @@
+diff --git a/ggml/src/ggml-cpu/arch/x86/quants.c b/ggml/src/ggml-cpu/arch/x86/quants.c
+index 594da26..61e75c4 100644
+--- a/ggml/src/ggml-cpu/arch/x86/quants.c
++++ b/ggml/src/ggml-cpu/arch/x86/quants.c
+@@ -1387,6 +1387,14 @@ void ggml_vec_dot_q5_1_q8_1(int n, float * GGML_RESTRICT s, size_t bs, const voi
+ #endif
+ }
+ 
++
++#if defined(__SSE2__) && !defined(__AVX__)
++static inline float ggml_sse2_hsum(__m128 v) {
++    const __m128 t0 = _mm_add_ps(v, _mm_movehl_ps(v, v));
++    return _mm_cvtss_f32(_mm_add_ss(t0, _mm_shuffle_ps(t0, t0, 1)));
++}
++#endif
++
+ void ggml_vec_dot_q8_0_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc) {
+     const int qk = QK8_0;
+     const int nb = n / qk;
+@@ -1441,6 +1449,37 @@ void ggml_vec_dot_q8_0_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const voi
+     }
+ 
+     sumf = hsum_float_8(accum);
++#elif defined(__SSE2__)
++    // SSE2 only: widen the int8 values to int16 and use pmaddwd.
++    __m128 acc = _mm_setzero_ps();
++    const __m128i zero = _mm_setzero_si128();
++
++    for (; ib < nb; ++ib) {
++        __m128i sum = zero;
++#if defined(GGML_SSE2_LOADL)
++        // 8-byte loads: 34-byte blocks make 16-byte loads straddle cache lines, which is slow on the Pentium M.
++        for (int h = 0; h < 32; h += 8) {
++            __m128i a = _mm_loadl_epi64((const __m128i *)(x[ib].qs + h));
++            __m128i b = _mm_loadl_epi64((const __m128i *)(y[ib].qs + h));
++            a = _mm_srai_epi16(_mm_unpacklo_epi8(a, a), 8);
++            b = _mm_srai_epi16(_mm_unpacklo_epi8(b, b), 8);
++            sum = _mm_add_epi32(sum, _mm_madd_epi16(a, b));
++        }
++#else
++        for (int h = 0; h < 2; ++h) {
++            const __m128i a = _mm_loadu_si128((const __m128i *)x[ib].qs + h);
++            const __m128i b = _mm_loadu_si128((const __m128i *)y[ib].qs + h);
++            const __m128i sa = _mm_cmpgt_epi8(zero, a);
++            const __m128i sb = _mm_cmpgt_epi8(zero, b);
++            sum = _mm_add_epi32(sum, _mm_madd_epi16(_mm_unpacklo_epi8(a, sa), _mm_unpacklo_epi8(b, sb)));
++            sum = _mm_add_epi32(sum, _mm_madd_epi16(_mm_unpackhi_epi8(a, sa), _mm_unpackhi_epi8(b, sb)));
++        }
++#endif
++        const __m128 d = _mm_set1_ps(GGML_CPU_FP16_TO_FP32(x[ib].d) * GGML_CPU_FP16_TO_FP32(y[ib].d));
++        acc = _mm_add_ps(acc, _mm_mul_ps(d, _mm_cvtepi32_ps(sum)));
++    }
++
++    sumf = ggml_sse2_hsum(acc);
+ #endif
+     for (; ib < nb; ++ib) {
+         int sumi = 0;
+diff --git a/ggml/src/ggml-cpu/simd-mappings.h b/ggml/src/ggml-cpu/simd-mappings.h
+index d3d00bf..c961deb 100644
+--- a/ggml/src/ggml-cpu/simd-mappings.h
++++ b/ggml/src/ggml-cpu/simd-mappings.h
+@@ -918,10 +918,21 @@ inline static void __wasm_f16x4_store(ggml_fp16_t * p, v128_t x) {
+ #define GGML_F16_VEC_MUL            GGML_F16x4_MUL
+ #define GGML_F16_VEC_REDUCE         GGML_F16x4_REDUCE
+ 
+-#elif defined(__SSE3__)
++#elif defined(__SSE3__) || defined(__SSE2__)
+ 
+ #define GGML_SIMD
+ 
++// Sum of the four lanes. SSE3 has hadd; plain SSE2 (Pentium M and the like) uses shuffles.
++static inline float ggml_sse_hsum_ps(__m128 v) {
++#if defined(__SSE3__)
++    const __m128 t0 = _mm_hadd_ps(v, v);
++    return _mm_cvtss_f32(_mm_hadd_ps(t0, t0));
++#else
++    const __m128 t0 = _mm_add_ps(v, _mm_movehl_ps(v, v));
++    return _mm_cvtss_f32(_mm_add_ss(t0, _mm_shuffle_ps(t0, t0, 1)));
++#endif
++}
++
+ // F32 SSE
+ 
+ #define GGML_F32_STEP 32
+@@ -954,8 +965,7 @@ inline static void __wasm_f16x4_store(ggml_fp16_t * p, v128_t x) {
+     for (int i = 0; i < offset; ++i) {                            \
+         x[i] = _mm_add_ps(x[i], x[offset+i]);                     \
+     }                                                             \
+-    const __m128 t0 = _mm_hadd_ps(x[0], x[0]);                    \
+-    res = (ggml_float) _mm_cvtss_f32(_mm_hadd_ps(t0, t0));        \
++    res = (ggml_float) ggml_sse_hsum_ps(x[0]);                    \
+ }
+ // TODO: is this optimal ?
+ 

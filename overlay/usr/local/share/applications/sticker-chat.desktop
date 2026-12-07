@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sticker Chat
+Comment=A small language model that runs on this laptop, offline
+Exec=python3 /usr/local/share/sticker-desk/chat.py
+Icon=user-available
+Categories=Utility;
+StartupWMClass=sticker-chat
