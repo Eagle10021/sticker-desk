@@ -1,0 +1,7 @@
+#!/bin/sh
+# kitty needs OpenGL 3.1, more than the 855GM's 1.3, so with sticker-gl on it draws with Debian's Mesa
+# (on the processor). Programs started inside it get the 855GM driver back.
+if [ "$__GLX_VENDOR_LIBRARY_NAME" = amber ]; then
+    exec env __GLX_VENDOR_LIBRARY_NAME=mesa /usr/bin/kitty -o env=__GLX_VENDOR_LIBRARY_NAME=amber "$@"
+fi
+exec /usr/bin/kitty "$@"

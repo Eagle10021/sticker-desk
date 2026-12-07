@@ -1,10 +1,11 @@
 """A small animation clock. Nothing runs, and nothing is redrawn, unless something is moving."""
 import math
 import random
+from pathlib import Path
 
 from gi.repository import GLib
 
-FRAME = 33  # milliseconds: thirty frames a second is what an old processor can keep up
+FRAME = 16  # milliseconds: sixty frames a second; the R51 keeps up with pop-ups (measured 2026-12-07)
 
 motion = "full"  # "full", "calm" or "off"
 _running = {}
@@ -40,6 +41,24 @@ def run(key, millis, update, done=None, delay=0):
         _timer = GLib.timeout_add(FRAME, _step)
 
 
+# With ~/.cache/sticker-desk/anim-debug present, each finished movement's frame rate is written to
+# anim.log beside it.
+_LOG = Path(GLib.get_user_cache_dir()) / "sticker-desk"
+_frames = {}
+
+
+def _measured(key, now, finished):
+    if not (_LOG / "anim-debug").exists():
+        return
+    first, count = _frames.setdefault(key, [now, 0])
+    _frames[key][1] = count + 1
+    if finished:
+        del _frames[key]
+        seconds = (now - first) / 1e6
+        with open(_LOG / "anim.log", "a") as log:
+            log.write(f"{key}: {count + 1} frames in {seconds * 1000:.0f} ms = {(count + 1) / max(seconds, 1e-3):.1f} fps\n")
+
+
 def _step():
     global _timer
     now = GLib.get_monotonic_time()
@@ -50,6 +69,7 @@ def _step():
         t = min(1.0, (now - start) / length)
         try:
             update(t)
+            _measured(key, now, t >= 1)
             if t >= 1 and _running.get(key) is item:
                 del _running[key]
                 if done:

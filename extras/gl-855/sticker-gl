@@ -1,0 +1,61 @@
+#!/bin/sh
+# Turns 3D for the 855GM (Mesa 21.3's i830 driver in /usr/local/lib/sticker-gl) on or off.
+#   sticker-gl on | off | status
+# The change takes effect at the next login (the display server restarts). Off is the setup the
+# desktop had before: 2D acceleration only, GL drawn by the processor. Programs that need more than
+# OpenGL 1.3 (kitty) are started with Debian's Mesa by wrappers in /usr/local/bin.
+set -e
+CONF=/etc/X11/xorg.conf.d/20-video.conf
+SESSION=/etc/X11/Xsession.d/60sticker-gl
+LIB=/usr/local/lib/sticker-gl
+
+case "$1" in
+on)
+    [ -e "$LIB/lib/libGLX_amber.so.0" ] || { echo "Mesa 21.3 is not installed in $LIB" >&2; exit 1; }
+    cat > "$CONF" <<'CONF'
+# Intel's own driver: SNA 2D acceleration and DRI2, for Mesa 21.3's i830 driver (sticker-gl on).
+# The display server itself loads no GL driver (AIGLX off): only programs draw with it, each in its own
+# process, and Debian's newer Mesa, which deadlocked the server on this chip, is never asked.
+Section "OutputClass"
+    Identifier "Intel graphics"
+    MatchDriver "i915"
+    Driver "intel"
+    Option "AccelMethod" "sna"
+    Option "DRI" "2"
+EndSection
+
+Section "ServerFlags"
+    Option "AIGLX" "false"
+EndSection
+CONF
+    cat > "$SESSION" <<'SESSION'
+# sticker-gl: programs use Mesa 21.3 (vendor "amber"), which has a 3D driver for the 855GM.
+export __GLX_VENDOR_LIBRARY_NAME=amber
+export LIBGL_DRIVERS_PATH=/usr/local/lib/sticker-gl/dri
+SESSION
+    echo "3D on from the next login."
+    ;;
+off)
+    cat > "$CONF" <<'CONF'
+# Intel's own driver gives the 855GM 2D acceleration (SNA). 3D stays off: current Mesa has no driver
+# for this chip, and the display server deadlocked while trying it (seen on the R51). `sticker-gl on`
+# switches to Mesa 21.3's i830 driver.
+Section "OutputClass"
+    Identifier "Intel graphics"
+    MatchDriver "i915"
+    Driver "intel"
+    Option "AccelMethod" "sna"
+    Option "DRI" "false"
+EndSection
+CONF
+    rm -f "$SESSION"
+    echo "3D off from the next login."
+    ;;
+status)
+    if [ -e "$SESSION" ]; then echo "on"; else echo "off"; fi
+    ;;
+*)
+    echo "usage: sticker-gl on | off | status" >&2
+    exit 2
+    ;;
+esac

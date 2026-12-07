@@ -1,0 +1,24 @@
+#!/bin/sh
+# Game mode: the desktop and the compositor are stopped while a game runs, which gives the game their
+# memory and the processor time of drawing every frame twice, and started again when it ends.
+#   sticker-play <program> [arguments]
+# Start it from the desktop (the app menu), not over SSH: the desktop it starts again belongs to
+# whoever started it. A program that starts the real game and quits at once ends game mode early.
+[ $# -gt 0 ] || { echo "usage: sticker-play <program> [arguments]" >&2; exit 2; }
+
+desk=$(pgrep -u "$(id -u)" -f 'sticker-desk/[s]desk\.py')
+picom=$(pgrep -u "$(id -u)" -x picom)
+
+restore() {
+    trap - EXIT
+    [ -n "$picom" ] && ! pgrep -u "$(id -u)" -x picom >/dev/null && picom -b
+    if [ -n "$desk" ] && ! pgrep -u "$(id -u)" -f 'sticker-desk/[s]desk\.py' >/dev/null; then
+        setsid /usr/local/share/sticker-desk/sdesk.py > "$HOME/.sticker-desk.log" 2>&1 < /dev/null &
+    fi
+}
+trap restore EXIT
+trap 'exit 130' INT TERM HUP
+
+[ -n "$desk" ] && kill $desk
+[ -n "$picom" ] && kill $picom
+"$@"

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Doki Doki Literature Club
+Comment=Ren'Py, drawn by the 855GM without shaders
+# Ren'Py 6.99's Python modules ask for an executable stack, which glibc 2.41 refuses unless told.
+Exec=env GLIBC_TUNABLES=glibc.rtld.execstack=2 sticker-play "HOME_GAMES/Doki Doki Literature Club/DDLC.sh"
+Icon=applications-games
+Categories=Game;
+StartupWMClass=DDLC
