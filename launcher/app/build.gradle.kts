@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.eagle10021.stickerlauncher"
         minSdk = 31
         targetSdk = 37
-        versionCode = 46
-        versionName = "0.15.8"
+        versionCode = 48
+        versionName = "0.16.0"
     }
 
     buildTypes {

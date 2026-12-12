@@ -226,7 +226,8 @@ fun SettingsScreen(store: Store, resumed: Int, close: () -> Unit, editStickers: 
                 if (store.haptics != "off") {
                     Text("Strength ${store.hapticStrength}%", color = colors.text, style = MaterialTheme.typography.bodyMedium)
                     androidx.compose.material3.Slider(store.hapticStrength.toFloat(), { store.hapticStrength = it.toInt() },
-                        onValueChangeFinished = { Haptics.play(context, Buzz.Click) }, valueRange = 10f..100f)
+                        onValueChangeFinished = { Haptics.play(context, Buzz.Click) }, valueRange = 10f..200f)
+                    if (store.hapticStrength > 100) Text("Boosted: longer, full-power buzzes. Uses a little more battery.", color = colors.faint, style = MaterialTheme.typography.bodyMedium)
                 }
                 Text("Light buzzes when opening, dropping and confirming. Full also ticks on presses, page turns and pulls.", color = colors.faint, style = MaterialTheme.typography.bodyMedium)
                 Toggle("Buzz on every home screen tap", store.tapBuzz) { store.tapBuzz = it }

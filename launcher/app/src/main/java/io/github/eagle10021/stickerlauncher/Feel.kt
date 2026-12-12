@@ -24,7 +24,8 @@ enum class Buzz { Tick, Click, Heavy, Confirm }
 /**
  * Vibration tuned for the Pixel's linear (AC-driven) motor: the system's haptic primitives are
  * short, crisp pulses at the motor's resonance, and each is scaled by the strength setting.
- * Phones without primitives get a short pulse at a matching amplitude instead.
+ * Phones without primitives get a short pulse at a matching amplitude instead. Strength runs to 200 %:
+ * above 100 % every buzz becomes a longer full-power pulse.
  */
 object Haptics {
     private fun prefs(context: Context) = context.getSharedPreferences("launcher", Context.MODE_PRIVATE)
@@ -44,14 +45,23 @@ object Haptics {
         }
         val usable = if (vibrator.areAllPrimitivesSupported(primitive)) primitive
             else if (vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK)) VibrationEffect.Composition.PRIMITIVE_CLICK else -1
-        val effect = if (usable >= 0) {
+        // Past 100 % the short system clicks are at their limit, so a boosted buzz is a longer pulse
+        // at the motor's full amplitude, growing with the setting up to 200 %.
+        val boost = (strength - 1f).coerceIn(0f, 1f)
+        val full = if (vibrator.hasAmplitudeControl()) 255 else VibrationEffect.DEFAULT_AMPLITUDE
+        val effect = if (boost > 0f) {
+            val millis = when (kind) { Buzz.Tick -> 10f + 8f * boost; Buzz.Click -> 16f + 14f * boost; Buzz.Heavy -> 28f + 22f * boost; Buzz.Confirm -> 18f + 12f * boost }.toLong()
+            if (kind == Buzz.Confirm) VibrationEffect.createWaveform(longArrayOf(0, millis, 60, millis / 2),
+                intArrayOf(0, full, 0, if (full == 255) 170 else full), -1)
+            else VibrationEffect.createOneShot(millis, full)
+        } else if (usable >= 0) {
             val composition = VibrationEffect.startComposition().addPrimitive(usable, scale.coerceIn(0.05f, 1f))
             // A confirm is a firm click followed by a light one.
             if (kind == Buzz.Confirm) composition.addPrimitive(usable, (scale * 0.5f).coerceIn(0.05f, 1f), 70)
             composition.compose()
         } else {
             val millis = when (kind) { Buzz.Tick -> 8L; Buzz.Click -> 14L; Buzz.Heavy -> 28L; Buzz.Confirm -> 18L }
-            VibrationEffect.createOneShot(millis, if (vibrator.hasAmplitudeControl()) (strength * 255).toInt().coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE)
+            VibrationEffect.createOneShot(millis, if (vibrator.hasAmplitudeControl()) (strength * 255).toInt().coerceIn(1, 255) else full)
         }
         runCatching { vibrator.vibrate(effect) }
     }
